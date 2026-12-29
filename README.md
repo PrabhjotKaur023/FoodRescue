@@ -60,7 +60,7 @@ Codex assisted with implementation and tests. Code0 Chat reported a missing Copi
 
 ![Food Rescue landing page](board.png)
 
-The canvas intro plays on each signed-out home page load unless reduced motion is requested. Click or tap the paper to start the burn immediately, or wait three seconds. Skip intro goes straight to the page.
+The canvas intro plays on each signed-out home page load unless reduced motion is requested. Click or tap the paper to start the burn immediately, or wait three seconds.
 
 Landing page [food photograph](https://images.unsplash.com/photo-1512621776951-a57141f2eefd) from [Unsplash](https://unsplash.com/license).
 

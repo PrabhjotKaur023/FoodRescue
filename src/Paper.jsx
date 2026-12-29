@@ -4,6 +4,7 @@ export default function Paper({ finish }) {
   const canvas = useRef(null);
   useEffect(() => {
     const el = canvas.current;
+    el.focus({preventScroll:true});
     const ctx = el.getContext("2d");
     const w = (el.width = innerWidth),
       h = (el.height = innerHeight);
@@ -101,9 +102,6 @@ export default function Paper({ finish }) {
   return (
     <div className="paper">
       <canvas ref={canvas} role="button" tabIndex={0} aria-label="Start intro animation" onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.currentTarget.click()}}} />
-      <button autoFocus onClick={finish}>
-        Skip intro →
-      </button>
     </div>
   );
 }

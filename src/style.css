@@ -132,11 +132,7 @@ main:has(.landing) .garden svg:last-child {
   width: 100%;
   height: 100%;
 }
-.paper button {
-  position: absolute;
-  right: 5%;
-  bottom: 6%;
-}
+
 .landing {
   display: grid;
   grid-template-columns: 56% 44%;
