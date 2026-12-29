@@ -35,10 +35,12 @@ export default function Paper({ finish }) {
     paper.strokeStyle = "#86512077";
     paper.setLineDash([6, 5]);
     paper.strokeRect(18, 18, w - 36, h - 36);
+    const readingTime = 3000;
+    const burnDuration = 3200;
     const start = performance.now();
     let frame;
     function draw(now) {
-      const t = Math.max(0, (now - start - 550) / 1950);
+      const t = Math.max(0, (now - start - readingTime) / burnDuration);
       if (t >= 1) {
         finish();
         return;
