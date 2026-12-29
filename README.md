@@ -58,6 +58,6 @@ Codex assisted with implementation and tests. Code0 Chat reported a missing Copi
 
 ![Food Rescue landing page](board.png)
 
-The canvas intro plays once per session unless reduced motion is requested. Skip or replay it from the board.
+The canvas intro plays once per session unless reduced motion is requested. Use Skip intro to go straight to the page.
 
 Landing page [food photograph](https://images.unsplash.com/photo-1512621776951-a57141f2eefd) from [Unsplash](https://unsplash.com/license).

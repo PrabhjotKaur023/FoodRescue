@@ -218,9 +218,6 @@ function App() {
       <header className="row">
         <strong>◒ Food Rescue</strong>
         {intro && <Paper finish={finish} />}
-        <button className="replay" onClick={() => play(true)}>
-          ↻ Replay intro
-        </button>
         {profile && (
           <>
             <b>
