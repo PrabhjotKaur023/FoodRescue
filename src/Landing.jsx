@@ -83,11 +83,7 @@ export default function Landing({ enter, api }) {
           <em>to fuller tables.</em>
         </h1>
         <p>Share surplus food or pick it up for your community.</p>
-        <div className="harvest" aria-hidden="true">
-          <span>🥖</span>
-          <span>🍅</span>
-          <span>🥬</span>
-        </div>
+        <img className="harvest" src="/meal.jpg" alt="Fresh mixed vegetable salad" />
       </section>
       <div className="roles grid">
         {["Donor", "Volunteer"].map((r, i) => (
