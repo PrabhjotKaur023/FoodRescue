@@ -144,14 +144,15 @@ function Form({ close, refresh, ai }) {
   );
 }
 
+history.scrollRestoration = "manual";
 function App() {
   const [intro, play] = useState(
     () =>
       !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-      !sessionStorage.getItem("introSeen"),
+      !sessionStorage.profile && !location.hash,
   );
   const finish = React.useCallback(() => {
-    sessionStorage.setItem("introSeen", "1");
+    window.scrollTo(0,0);
     play(false);
   }, []);
   const [profile, identify] = useState(() =>
