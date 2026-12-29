@@ -1,4 +1,3 @@
-import Garden from "./Garden.jsx";
 import React, { useState } from "react";
 
 export default function Landing({ enter, api }) {
@@ -8,6 +7,27 @@ export default function Landing({ enter, api }) {
   const [busy, wait] = useState(false);
   const [kind, setKind] = useState("Individual");
   const [pending, setPending] = useState(null);
+  React.useEffect(() => {
+    function home() {
+      pick("");
+      setPending(null);
+      toggle(false);
+      setKind("Individual");
+      warn("");
+      window.scrollTo(0, 0);
+    }
+    function signIn() {
+      home();
+      toggle(true);
+      pick("Donor");
+    }
+    window.addEventListener("rescue-home", home);
+    window.addEventListener("rescue-login", signIn);
+    return () => {
+      window.removeEventListener("rescue-home", home);
+      window.removeEventListener("rescue-login", signIn);
+    };
+  }, []);
   async function run(task) {
     wait(true);
     warn("");
@@ -42,7 +62,6 @@ export default function Landing({ enter, api }) {
     return (
       <>
         {" "}
-        <Garden />{" "}
         <form
           className="account"
           key={pending ? "verify" : login ? "login" : "signup"}
@@ -66,6 +85,15 @@ export default function Landing({ enter, api }) {
             {pending ? "Verify email" : login ? "Sign in" : "Create account"}
           </h2>
           <fieldset disabled={busy}>
+            {login && (
+              <label>
+                Account type
+                <select value={role} onChange={(e) => pick(e.target.value)}>
+                  <option>Donor</option>
+                  <option>Volunteer</option>
+                </select>
+              </label>
+            )}
             {pending ? (
               <>
                 <p>
@@ -209,38 +237,72 @@ export default function Landing({ enter, api }) {
   return (
     <>
       <section className="landing">
-        <small>FOOD RESCUE</small>
-        <h1>
-          From extra plates
-          <br />
-          <em>to fuller tables.</em>
-        </h1>
-        <p>Share surplus food or pick it up for your community.</p>
+        <div className="copy">
+          <small>Community food sharing</small>
+          <h1>
+            From extra plates
+            <br />
+            <em>to fuller tables.</em>
+          </h1>
+          <p>
+            Connect surplus food with people nearby. Share a meal or volunteer
+            to pick one up.
+          </p>
+          <div className="actions">
+            {["Donor", "Volunteer"].map((r, i) => (
+              <button
+                key={r}
+                onClick={() => {
+                  toggle(false);
+                  setKind("Individual");
+                  window.rescueDemo
+                    ? enter({ name: "Demo", role: r, session: "demo" })
+                    : pick(r);
+                }}
+              >
+                {i ? "Volunteer for pickup" : "Donate food"}{" "}
+                <span aria-hidden="true">↗</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="harvest">
           <img src="/meal.jpg" alt="Fresh mixed vegetable salad" />
         </div>
       </section>
-      <div className="roles grid">
-        {["Donor", "Volunteer"].map((r, i) => (
-          <article key={r}>
-            <small>0{i + 1}</small>
-            <h2>{r}</h2>
-            <p>
-              {i
-                ? "Find food nearby, reserve a pickup and confirm collection."
-                : "List extra portions, set a pickup time and track your donations."}
-            </p>
-            <button
-              onClick={() =>
-                window.rescueDemo
-                  ? enter({ name: "Demo", role: r, session: "demo" })
-                  : pick(r)
-              }
-            >
-              Continue as {r} →
-            </button>
-          </article>
-        ))}
+      <div id="steps">
+        <h2>How it works</h2>
+        <div className="steps">
+          {["List surplus food", "Reserve a pickup", "Confirm handover"].map(
+            (title, i) => (
+              <div key={title}>
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                  <path
+                    d={
+                      [
+                        "M6 10h20l-2 18H8z M11 12V8a5 5 0 0 1 10 0v4 M12 19h8 M16 15v8",
+                        "M16 29S5 18 5 12a11 11 0 1 1 22 0c0 6-11 17-11 17Z M20 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0",
+                        "M16 2 28 7v8q0 10-12 15Q4 25 4 15V7Z M10 16l4 4 8-9",
+                      ][i]
+                    }
+                  />
+                </svg>
+                <div>
+                  <h3>{title}</h3>
+                  <p>
+                    {
+                      [
+                        "Donors add portions, a public meeting point and a pickup deadline.",
+                        "Volunteers search by city and reserve a listing before it expires.",
+                        "At pickup, the volunteer enters the donor’s six-digit code.",
+                      ][i]
+                    }
+                  </p>
+                </div>
+              </div>
+            ),
+          )}
+        </div>
       </div>
     </>
   );

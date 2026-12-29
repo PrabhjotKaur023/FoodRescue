@@ -1,3 +1,4 @@
+import Garden from "./Garden.jsx";
 import Landing from "./Landing.jsx";
 import Paper from "./Paper.jsx";
 import React, { useState, useEffect } from "react";
@@ -215,8 +216,38 @@ function App() {
   );
   return (
     <main>
+      <Garden />
       <header className="row">
-        <strong>◒ Food Rescue</strong>
+        <button
+          className="brand"
+          onClick={() =>
+            profile
+              ? show(false)
+              : window.dispatchEvent(new Event("rescue-home"))
+          }
+        >
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path fill="#176449" d="M2 18h36a18 18 0 0 1-36 0Z" />
+            <path fill="#89ac48" d="M20 16Q17 2 36 2Q34 16 20 16" />
+            <path fill="#176449" d="M17 16Q4 16 4 4Q17 4 17 16" />
+          </svg>
+          Food Rescue
+        </button>
+        {!profile && (
+          <div className="links">
+            <a
+              href="#steps"
+              onClick={() => window.dispatchEvent(new Event("rescue-home"))}
+            >
+              How it works
+            </a>
+            <button
+              onClick={() => window.dispatchEvent(new Event("rescue-login"))}
+            >
+              Sign in
+            </button>
+          </div>
+        )}
         {intro && <Paper finish={finish} />}
         {profile && (
           <>
@@ -254,12 +285,7 @@ function App() {
       ) : (
         <>
           <section>
-            <small>{donor ? "MY DONATIONS" : "COMMUNITY PICKUP BOARD"}</small>
-            <h1>
-              Good food.
-              <br />
-              <em>Second chances.</em>
-            </h1>
+            <h1>{donor ? "My donations" : "Community pickups"}</h1>
             <p>
               {data
                 ? available.reduce((sum, i) => sum + i.portions, 0) +
@@ -268,9 +294,6 @@ function App() {
                   " listings"
                 : "Checking availability…"}
             </p>
-            <div className="art" aria-hidden="true">
-              🥗
-            </div>
           </section>
           <nav className="row">
             <div>
