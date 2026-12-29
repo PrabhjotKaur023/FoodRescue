@@ -141,13 +141,6 @@ export default function Landing({ enter, api }) {
                       />
                     </label>
                   )}
-                  {role === "Volunteer" && (
-                    <p>
-                      When you reserve, the donor can see your name, phone, city
-                      and affiliation until collection, release or expiry. Email
-                      verification does not verify NGO membership.
-                    </p>
-                  )}
                 </>
               )}
               <label>
