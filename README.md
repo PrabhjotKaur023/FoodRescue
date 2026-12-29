@@ -1,0 +1,54 @@
+# Food Rescue
+
+A neighbourhood pickup board for surplus food. A donor shares a public meeting point and a deadline. Volunteers see what is still available and can reserve a pickup without duplicating a trip.
+
+## Short interactive demo
+
+1. Open the app and click **Share food**. If Gemini is configured, open **Draft with Gemini**, enter “12 wrapped sandwiches containing wheat” and generate a draft. Review all fields or enter them manually.
+2. Add a public pickup point, city and a time an hour from now. Publish and search by city.
+3. Open the board in a second browser. Reserve in the first. Refresh the second and open **Reserved** to see that only the original browser has pickup controls.
+4. Release the reservation, reserve again and confirm pickup. Refresh and check **Collected**. All three views exclude listings past the deadline.
+
+## Run locally
+
+Use Node.js 22.13+ and MongoDB running locally or a dedicated Atlas database. From the project root:
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open http://localhost:3000. The default database is mongodb://127.0.0.1:27017/food_rescue. For custom settings copy .env.example to .env before starting. Rebuild after frontend edits.
+
+## Deploy as one Node web service
+
+Push the project files to GitHub with package.json at the root. Connect the repository to a Node web service such as Render. Use Node 22.13+ and the following settings.
+
+| Setting | Value |
+| --- | --- |
+| Build | npm ci && npm run build |
+| Start | npm start |
+| MONGODB_URI | Atlas connection string with database name and database user credentials |
+| GEMINI_API_KEY | Optional server secret from Google AI Studio |
+| GEMINI_MODEL | A model available to your key that supports generateContent and JSON output |
+
+Allow the hosting service's outbound addresses in Atlas. Leave PORT to the host. Keep secrets out of Git, browser code and screenshots. Check /api/donations on the deployed host and run the demo above.
+
+## How it works
+
+- React and Vite render a responsive board with search and 15-second refreshes. Express serves the production files and JSON routes from one origin.
+- GET /api/donations returns up to 200 unexpired records, earliest deadline first. POST /api/donations validates strings, whole portions from 1 to 1000 and future deadlines.
+- POST /api/donations/:id/reserve uses a conditional MongoDB update through Mongoose. Two simultaneous attempts cannot both move the same listing from Available to Reserved.
+- The browser stores a random reservation token locally. Only its hash is persisted. The release and collect actions require the token in the Authorization header and a matching reserved record. A stale claim returns HTTP 409.
+- POST /api/draft sends only the notes to Gemini. The server selects three editable fields from the result. Neither pickup location nor deadline is inferred. The form remains usable when AI is unavailable.
+
+## Testing and limitations
+
+Run npm test with MongoDB on localhost port 27017 or set TEST_URI in the shell for a dedicated test server. The suite creates and removes a randomly named test database. It covers invalid dates and quantities, concurrent reservations, wrong tokens, release, collection, persistence and malformed AI output. Gemini tests use simulated responses. A real API key is needed for a live smoke test.
+
+This is a demo for public listings. There are no user accounts, donor moderation or food safety checks. Losing browser storage loses reservation access. Expired records remain in MongoDB. AI requests have a shared six-per-minute process limit. Configure provider quotas before public use.
+
+## AI development notes
+
+Codex assisted with implementation and tests. Code0 Chat reported a missing Copilot CLI during setup. No successful Code0 development activity is claimed.
