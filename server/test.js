@@ -1,3 +1,4 @@
+import { sendCode } from "./brevo.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -34,7 +35,10 @@ test("MongoDB pickup lifecycle", async (t) => {
     dbName,
     serverSelectionTimeoutMS: 4000,
   });
-  const server = createApp().listen(0, "127.0.0.1");
+  const mailbox = new Map();
+  const server = createApp(async (email, code) =>
+    mailbox.set(email, code),
+  ).listen(0, "127.0.0.1");
   t.after(async () => {
     server.close();
     if (mongoose.connection.name === dbName)
@@ -50,12 +54,44 @@ test("MongoDB pickup lifecycle", async (t) => {
       headers: { "Content-Type": "application/json", "X-Session": token },
       body: JSON.stringify(body),
     });
-  const auth = async (name, role, mode = "register") =>
+  const request = (mode, body) =>
     fetch(url.replace("/donations", "/auth/" + mode), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, role, password: "example-password" }),
+      body: JSON.stringify(body),
     });
+  const auth = async (name, role, mode = "register") => {
+    const email = name + "@example.com";
+    const fields = {
+      email,
+      role,
+      fullName: name,
+      phone: "9876543210",
+      city: "Mohali",
+      kind: role === "Donor" ? "Hotel" : "NGO",
+      organization: "Example",
+      password: "example-password",
+    };
+    const response = await request(mode, fields);
+    if (mode === "login") return response;
+    assert.equal(response.status, 202);
+    const { challenge, session } = await response.json();
+    assert.equal(session, undefined);
+    assert.equal(
+      (await request("verify", { challenge, code: "000000" })).status,
+      400,
+    );
+    const verified = await request("verify", {
+      challenge,
+      code: mailbox.get(email),
+    });
+    assert.equal(verified.status, 200);
+    assert.equal(
+      (await request("verify", { challenge, code: mailbox.get(email) })).status,
+      400,
+    );
+    return verified;
+  };
   assert.equal((await post("")).status, 401);
   const donor = (await (await auth("kitchen", "Donor")).json()).session;
   const volunteer = (await (await auth("helper", "Volunteer")).json()).session;
@@ -88,13 +124,56 @@ test("MongoDB pickup lifecycle", async (t) => {
   ]);
   assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
   const token = volunteer;
-  assert.equal((await post(path + "collect", {}, other)).status, 409);
+  assert.equal(
+    (await post(path + "collect", { code: "111111" }, other)).status,
+    409,
+  );
   assert.equal((await post(path + "release", {}, token)).status, 200);
-  const second = await (await post(path + "reserve")).json();
-  assert.equal((await post(path + "collect", {}, volunteer)).status, 200);
+  await post(path + "reserve");
+  const get = async (token) =>
+    (await (await fetch(url, { headers: { "X-Session": token } })).json())
+      .items[0];
+  const reserved = await get(donor);
+  assert.equal(reserved.volunteer.organization, "Example");
+  assert.match(reserved.pickup, /^[0-9]{6}$/);
+  assert.equal((await get(other)).volunteer, undefined);
+  assert.equal((await get(volunteer)).pickup, undefined);
+  assert.equal((await post(path + "collect", { code: "000000" })).status, 400);
+  assert.equal(
+    (await post(path + "collect", { code: reserved.pickup }, volunteer)).status,
+    200,
+  );
   const board = await (
     await fetch(url, { headers: { "X-Session": volunteer } })
   ).json();
   assert.equal(board.items[0].status, "Collected");
   assert.equal(board.items[0].claim, undefined);
+});
+
+test("Brevo sends only the intended signup message and handles rejection", async () => {
+  const config = {
+    BREVO_API_KEY: "dummy",
+    BREVO_SENDER_EMAIL: "sender@example.com",
+  };
+  await sendCode(
+    "test@example.com",
+    "123456",
+    async (url, opts) => {
+      assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+      assert.equal(opts.headers["api-key"], "dummy");
+      const body = JSON.parse(opts.body);
+      assert.equal(body.to[0].email, "test@example.com");
+      assert.match(body.textContent, /123456/);
+      return new Response(null, { status: 201 });
+    },
+    config,
+  );
+  await assert.rejects(
+    sendCode(
+      "test@example.com",
+      "123456",
+      async () => new Response(null, { status: 401 }),
+      config,
+    ),
+  );
 });

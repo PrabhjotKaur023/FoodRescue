@@ -191,10 +191,10 @@ function App() {
     const timer = setInterval(refresh, 15000);
     return () => clearInterval(timer);
   }, [profile]);
-  async function change(id, action) {
+  async function change(id, action, body = {}) {
     wait(true);
     try {
-      const result = await api("donations/" + id + "/" + action, {});
+      const result = await api("donations/" + id + "/" + action, body);
       choose(result.item.status);
       await refresh();
     } catch (e) {
@@ -314,6 +314,23 @@ function App() {
                 <footer>
                   ⌖ {i.location}
                   <p>Collect by {new Date(i.deadline).toLocaleString()}</p>
+                  {donor && i.volunteer && i.pickup && (
+                    <div className="handover">
+                      <strong>{i.volunteer.fullName}</strong>
+                      <p>
+                        {i.volunteer.city} · {i.volunteer.phone}
+                      </p>
+                      <p>
+                        Email verified ·{" "}
+                        {i.volunteer.organization
+                          ? i.volunteer.organization +
+                            " (self-declared NGO affiliation)"
+                          : "Individual volunteer"}
+                      </p>
+                      <b>Pickup code · {i.pickup}</b>
+                      <p>Share only when handing over the food.</p>
+                    </div>
+                  )}
                   {!donor && filter === "Available" && (
                     <button
                       disabled={busy}
@@ -326,12 +343,32 @@ function App() {
                     filter === "Reserved" &&
                     (i.mine ? (
                       <>
-                        <button
-                          disabled={busy}
-                          onClick={() => change(i._id, "collect")}
+                        <form
+                          className="pickup"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            change(i._id, "collect", {
+                              code: new FormData(e.currentTarget).get("code"),
+                            });
+                          }}
                         >
-                          Confirm pickup
-                        </button>
+                          <label>
+                            Pickup code from donor
+                            <input
+                              name="code"
+                              required
+                              inputMode="numeric"
+                              pattern="[0-9]{6}"
+                              maxLength={6}
+                              placeholder={
+                                window.rescueDemo
+                                  ? "Demo code 123456"
+                                  : "6 digits"
+                              }
+                            />
+                          </label>
+                          <button disabled={busy}>Confirm pickup</button>
+                        </form>
                         <button
                           disabled={busy}
                           className="light"
