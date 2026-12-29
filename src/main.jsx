@@ -1,3 +1,4 @@
+import Paper from "./Paper.jsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -136,6 +137,15 @@ function Form({ close, refresh, ai }) {
 }
 
 function App() {
+  const [intro, play] = useState(
+    () =>
+      !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      !sessionStorage.getItem("introSeen"),
+  );
+  const finish = React.useCallback(() => {
+    sessionStorage.setItem("introSeen", "1");
+    play(false);
+  }, []);
   const [data, set] = useState(null),
     [error, warn] = useState(""),
     [form, show] = useState(false);
@@ -187,6 +197,10 @@ function App() {
     <main>
       <header className="row">
         <strong>◒ Food Rescue</strong>
+        {intro && <Paper finish={finish} />}
+        <button className="replay" onClick={() => play(true)}>
+          ↻ Replay intro
+        </button>
         <button onClick={() => show(!form)}>
           {form ? "View board" : "+ Share food"}
         </button>

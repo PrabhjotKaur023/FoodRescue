@@ -52,3 +52,9 @@ This is a demo for public listings. There are no user accounts, donor moderation
 ## AI development notes
 
 Codex assisted with implementation and tests. Code0 Chat reported a missing Copilot CLI during setup. No successful Code0 development activity is claimed.
+
+## Board preview
+
+![Food Rescue board with sample donations](board.png)
+
+The canvas intro plays once per session unless reduced motion is requested. Skip or replay it from the board.
