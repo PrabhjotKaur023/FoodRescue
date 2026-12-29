@@ -37,10 +37,20 @@ export default function Paper({ finish }) {
     paper.strokeRect(18, 18, w - 36, h - 36);
     const readingTime = 3000;
     const burnDuration = 3200;
-    const start = performance.now();
+    let start;
+    function begin() {
+      if (start !== undefined) return;
+      clearTimeout(timer);
+      start = performance.now();
+      el.style.cursor = "default";
+      frame = requestAnimationFrame(draw);
+    }
+    const timer = setTimeout(begin, readingTime);
+    el.addEventListener("click", begin);
+    el.style.cursor = "pointer";
     let frame;
     function draw(now) {
-      const t = Math.max(0, (now - start - readingTime) / burnDuration);
+      const t = Math.max(0, (now - start) / burnDuration);
       if (t >= 1) {
         finish();
         return;
@@ -81,12 +91,16 @@ export default function Paper({ finish }) {
       }
       frame = requestAnimationFrame(draw);
     }
-    draw(start);
-    return () => cancelAnimationFrame(frame);
+    ctx.drawImage(sheet, 0, 0);
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener("click", begin);
+      cancelAnimationFrame(frame);
+    };
   }, [finish]);
   return (
     <div className="paper">
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas ref={canvas} role="button" tabIndex={0} aria-label="Start intro animation" onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.currentTarget.click()}}} />
       <button autoFocus onClick={finish}>
         Skip intro →
       </button>
