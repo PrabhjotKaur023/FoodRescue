@@ -2,12 +2,38 @@ import { randomInt } from "node:crypto";
 
 export const makeCode = () => String(randomInt(100000, 1000000));
 
-export async function sendCode(
-  email,
-  code,
-  request = fetch,
-  config = process.env,
-) {
+export function sendCode(email, code, request, config) {
+  return send(
+    email,
+    {
+      subject: "Verify your Food Rescue email",
+      textContent:
+        "Your Food Rescue signup code is " +
+        code +
+        ". It expires in 10 minutes. Do not share it. If you did not request this, ignore this email.",
+    },
+    request,
+    config,
+  );
+}
+export function sendUpdate(email, item) {
+  const reserved = item.status === "Reserved";
+  return send(email, {
+    subject: reserved
+      ? "Food Rescue · Pickup reserved"
+      : "Food Rescue · Pickup confirmed",
+    textContent: [
+      "Your pickup has been " + (reserved ? "reserved." : "completed."),
+      item.title + " · " + item.portions + " portions",
+      reserved
+        ? "Collect before " +
+          item.deadline.toUTCString() +
+          ". Check your board for handover details."
+        : "Thank you for helping rescue food.",
+    ].join("\n"),
+  });
+}
+async function send(email, message, request = fetch, config = process.env) {
   const { BREVO_API_KEY, BREVO_SENDER_EMAIL } = config;
   if (!BREVO_API_KEY || !BREVO_SENDER_EMAIL)
     throw new Error("Missing Brevo settings");
@@ -22,11 +48,7 @@ export async function sendCode(
     body: JSON.stringify({
       sender: { name: "Food Rescue", email: BREVO_SENDER_EMAIL },
       to: [{ email }],
-      subject: "Verify your Food Rescue email",
-      textContent:
-        "Your Food Rescue signup code is " +
-        code +
-        ". It expires in 10 minutes. Do not share it. If you did not request this, ignore this email.",
+      ...message,
     }),
   });
   if (!response.ok) throw new Error("Brevo delivery failed");

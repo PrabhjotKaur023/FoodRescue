@@ -1,8 +1,8 @@
 import sharp from "sharp";
-import { makeCode } from "./brevo.js";
+import { makeCode, sendUpdate } from "./brevo.js";
 import express from "express";
 import mongoose from "mongoose";
-import { accounts, allow } from "./auth.js";
+import { accounts, allow, User } from "./auth.js";
 import { draft } from "./gemini.js";
 
 const Donation = mongoose.model(
@@ -22,6 +22,9 @@ const Donation = mongoose.model(
       photo: { type: Buffer, select: false },
       hasPhoto: Boolean,
       owner: String,
+      diet: { type: String, enum: ["Veg", "Non-Veg", "Unspecified"] },
+      collectedAt: Date,
+      collector: String,
       pickup: String,
       tries: Number,
       volunteer: {
@@ -39,35 +42,70 @@ const Donation = mongoose.model(
 
 const fail = (res, code, error) => res.status(code).json({ error });
 
-export function createApp(deliver) {
+export function createApp(deliver, notify = sendUpdate) {
   const app = express();
-  app.post("/api/donations", express.json({ limit: "1mb" }));
+  app.post(
+    ["/api/donations", "/api/donations/:id/edit"],
+    express.json({ limit: "1mb" }),
+  );
   app.use(express.json({ limit: "8kb" }));
   app.use(express.static("dist"));
   accounts(app, deliver);
   app.get("/api/donations", async (req, res) => {
-    const records = await Donation.find({
-      ...(req.user.role === "Donor" ? { owner: req.user.id } : {}),
-      deadline: { $gt: new Date() },
+    const donor = req.user.role === "Donor";
+    const now = new Date();
+    const personal = donor
+      ? { owner: req.user.id }
+      : { collector: req.user.id };
+    const active = await Donation.find({
+      ...(donor ? personal : {}),
+      status: { $ne: "Collected" },
+      deadline: { $gt: now },
     })
       .sort({ deadline: 1 })
       .limit(200)
       .select("+claim")
       .lean();
+    const past = await Donation.find({
+      $or: [
+        { ...personal, status: "Collected" },
+        {
+          ...(donor ? personal : { claim: req.user.id }),
+          deadline: { $lte: now },
+          status: { $ne: "Collected" },
+        },
+      ],
+    })
+      .select(
+        "title location diet description portions deadline collectedAt status",
+      )
+      .lean();
+    for (const item of past)
+      if (item.status !== "Collected") item.status = "Expired";
+    past.sort(
+      (a, b) => (b.collectedAt || b.deadline) - (a.collectedAt || a.deadline),
+    );
+    const records = [...active, ...past];
     const items = records.map(
-      ({ claim, owner, pickup, tries, volunteer, ...item }) => ({
+      ({ claim, owner, collector, pickup, tries, volunteer, ...item }) => ({
         ...(owner === req.user.id && claim ? { pickup, volunteer } : {}),
         ...item,
         mine: claim === req.user.id,
       }),
     );
-    res.json({ items, ai: Boolean(process.env.GEMINI_API_KEY) });
+    const { fullName, city, phone, kind, organization, username } = req.user;
+    res.json({
+      items,
+      profile: { fullName, city, phone, kind, organization, email: username },
+      ai: Boolean(process.env.GEMINI_API_KEY),
+    });
   });
   app.get("/api/donations/:id/photo", async (req, res) => {
     if (!mongoose.isObjectIdOrHexString(req.params.id))
       return fail(res, 400, "Invalid ID.");
     const record = await Donation.findOne({
       _id: req.params.id,
+      status: { $ne: "Collected" },
       deadline: { $gt: new Date() },
       ...(req.user.role === "Donor" ? { owner: req.user.id } : {}),
     }).select("+photo");
@@ -77,58 +115,99 @@ export function createApp(deliver) {
       .type("image/jpeg")
       .send(record.photo);
   });
-  app.post("/api/donations", allow("Donor"), async (req, res) => {
-    const {
-      title,
-      description = "",
-      location,
-      portions,
-      deadline,
-    } = req.body || {};
-    if (
-      ![title, description, location, deadline].every(
-        (v) => typeof v === "string",
-      ) ||
-      !Number.isInteger(portions) ||
-      !(Date.parse(deadline) > Date.now())
-    ) {
-      return fail(res, 400, "Enter whole portions and a future pickup time.");
-    }
-    let photo;
-    if (req.body.photo !== undefined) {
-      const value = req.body.photo;
-      if (
-        typeof value !== "string" ||
-        !value.startsWith("data:image/jpeg;base64,")
-      )
-        return fail(res, 400, "Expected a JPEG photo.");
-      try {
-        const source = sharp(Buffer.from(value.split(",")[1], "base64"), {
-          limitInputPixels: 2000000,
-        });
-        if ((await source.metadata()).format !== "jpeg") throw Error();
-        photo = await source
-          .resize(800, 800, { fit: "inside", withoutEnlargement: true })
-          .jpeg({ quality: 80 })
-          .toBuffer();
-      } catch {
-        return fail(res, 400, "Invalid photo. Choose another image.");
-      }
-    }
-    const item = await Donation.create({
-      photo,
-      hasPhoto: Boolean(photo),
+  function editable(req) {
+    return {
+      _id: req.params.id,
       owner: req.user.id,
-      title: title.trim(),
-      description: description.trim(),
-      location: location.trim(),
-      portions,
-      deadline,
-    });
-    const result = item.toObject();
-    delete result.photo;
-    res.status(201).json(result);
+      status: "Available",
+      deadline: { $gt: new Date() },
+    };
+  }
+  app.post("/api/donations/:id/delete", allow("Donor"), async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id))
+      return fail(res, 400, "Invalid ID.");
+    const result = await Donation.deleteOne(editable(req));
+    if (!result.deletedCount)
+      return fail(res, 409, "Only your available listings can be deleted.");
+    res.json({ ok: true });
   });
+  app.post(
+    ["/api/donations", "/api/donations/:id/edit"],
+    allow("Donor"),
+    async (req, res) => {
+      const {
+        title,
+        description = "",
+        diet = "Unspecified",
+        location,
+        portions,
+        deadline,
+      } = req.body || {};
+      if (
+        !["Veg", "Non-Veg", "Unspecified"].includes(diet) ||
+        ![title, description, location, deadline].every(
+          (v) => typeof v === "string",
+        ) ||
+        !Number.isInteger(portions) ||
+        !(Date.parse(deadline) > Date.now())
+      ) {
+        return fail(res, 400, "Enter whole portions and a future pickup time.");
+      }
+      let photo;
+      if (req.body.photo !== undefined) {
+        const value = req.body.photo;
+        if (
+          typeof value !== "string" ||
+          !value.startsWith("data:image/jpeg;base64,")
+        )
+          return fail(res, 400, "Expected a JPEG photo.");
+        try {
+          const source = sharp(Buffer.from(value.split(",")[1], "base64"), {
+            limitInputPixels: 2000000,
+          });
+          if ((await source.metadata()).format !== "jpeg") throw Error();
+          photo = await source
+            .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+            .jpeg({ quality: 80 })
+            .toBuffer();
+        } catch {
+          return fail(res, 400, "Invalid photo. Choose another image.");
+        }
+      }
+      const values = {
+        title: title.trim(),
+        description: description.trim(),
+        location: location.trim(),
+        portions,
+        deadline,
+        diet,
+      };
+      if (photo) {
+        values.photo = photo;
+        values.hasPhoto = true;
+      }
+      if (req.params.id) {
+        if (!mongoose.isObjectIdOrHexString(req.params.id))
+          return fail(res, 400, "Invalid ID.");
+        const update = { $set: values };
+        if (!photo && req.body.removePhoto === true) {
+          values.hasPhoto = false;
+          update.$unset = { photo: 1 };
+        }
+        const edited = await Donation.findOneAndUpdate(editable(req), update, {
+          runValidators: true,
+          returnDocument: "after",
+        });
+        if (!edited)
+          return fail(res, 409, "Only your available listings can be edited.");
+        return res.json(edited);
+      }
+      const item = await Donation.create({ ...values, owner: req.user.id });
+      const result = item.toObject();
+      delete result.photo;
+      res.status(201).json(result);
+    },
+  );
   app.post(
     "/api/donations/:id/:action",
     allow("Volunteer"),
@@ -176,7 +255,14 @@ export function createApp(deliver) {
           filter.pickup = code;
         }
         update = {
-          $set: { status: action === "collect" ? "Collected" : "Available" },
+          $set:
+            action === "collect"
+              ? {
+                  status: "Collected",
+                  collector: req.user.id,
+                  collectedAt: new Date(),
+                }
+              : { status: "Available" },
           $unset: { claim: 1, pickup: 1, tries: 1, volunteer: 1 },
         };
       }
@@ -191,6 +277,18 @@ export function createApp(deliver) {
           "Listing expired, changed or reserved by another volunteer.",
         );
       res.json({ item: { status: item.status } });
+      if (action !== "release") {
+        try {
+          const donor = await User.findById(item.owner).select(
+            "username verified",
+          );
+          const recipients = [req.user.username];
+          if (donor?.verified) recipients.push(donor.username);
+          await Promise.all(recipients.map((email) => notify(email, item)));
+        } catch {
+          console.warn("Pickup saved but email notification failed.");
+        }
+      }
     },
   );
   let windowStart = 0,

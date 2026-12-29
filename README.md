@@ -7,7 +7,15 @@ A neighbourhood pickup board for surplus food. A donor shares a public meeting p
 1. Choose Donor, register with your email and profile, then enter the emailed six-digit code, then click **Share food**. If Gemini is configured, open **Draft with Gemini**, enter “12 wrapped sandwiches containing wheat” and generate a draft. Review all fields or enter them manually.
 2. Add a public pickup point, city and a time an hour from now. Publish and search by city.
 3. Use a separate browser to register as Volunteer and reserve the listing. Refresh the donor board and check Reserved. Only the reserving volunteer can confirm or release it.
-4. Release the reservation, reserve again and enter the pickup code shown to the donor under Reserved at handover. Refresh and check **Collected**. All three views exclude listings past the deadline.
+4. Release the reservation, reserve again and enter the pickup code shown to the donor under Reserved at handover. Open **History**. Completed pickups remain after the deadline. Expired listings appear separately and do not count toward impact.
+
+## Dashboard
+
+- Search by food or city and filter by Veg or Non-Veg. Existing unclassified listings appear under All food. The countdown turns red during the last hour.
+- Edit or delete your own available donations. A reservation locks both operations. Deleting a listing requires confirmation.
+- The history tab shows personal completed pickups and expired listings you owned or still held at expiry. The counters count confirmed handovers and sum their portions. Older collections without a stored volunteer ID cannot be attributed to a volunteer.
+- My profile updates name, phone, city, account type within the same role and optional organization. The verified address and role stay fixed. Reservation contact details are snapshots.
+- Brevo sends separate reservation and collection messages to the donor and volunteer. Delivery is best effort. A failure is logged and does not reverse a saved pickup. Tests use a fake mailbox.
 
 ## Run locally
 
@@ -41,7 +49,7 @@ Allow the hosting service's outbound addresses in Atlas. Leave PORT to the host.
 
 - React and Vite render a responsive board with search and 15-second refreshes. Express serves the production files and JSON routes from one origin.
 - POST /api/auth/register sends a [Brevo transactional email](https://developers.brevo.com/reference/send-transac-email). POST /api/auth/verify and /api/auth/login issue a 24-hour session. The server verifies the X-Session header and reads the role from MongoDB. Passwords use salted scrypt. Signing in replaces the previous session. POST /api/logout revokes it.
-- GET /api/donations returns up to 200 unexpired records, earliest deadline first. Donors see only their own listings. Volunteers see the community board. POST /api/donations validates strings, whole portions from 1 to 1000 and future deadlines.
+- GET /api/donations returns up to 200 active records plus personal history, earliest deadline first. Donors see only their own listings. Volunteers see the community board. POST /api/donations validates strings, whole portions from 1 to 1000 and future deadlines.
 - POST /api/donations/:id/reserve uses a conditional MongoDB update through Mongoose. Two simultaneous attempts cannot both move the same listing from Available to Reserved.
 - Reservations store a volunteer account ID. Only that volunteer can release or collect. A stale claim returns HTTP 409.
 - Donor-only POST /api/draft sends only the notes to Gemini. The server selects three editable fields from the result. Neither pickup location nor deadline is inferred. The form remains usable when AI is unavailable.

@@ -1,3 +1,4 @@
+import { Account, Impact, timeLeft, localTime } from "./Account.jsx";
 import { PhotoPicker, FoodPhoto } from "./Photo.jsx";
 import Garden from "./Garden.jsx";
 import Landing from "./Landing.jsx";
@@ -34,9 +35,14 @@ async function api(path, body) {
   return result;
 }
 
-function Form({ close, refresh, ai }) {
+function Form({ close, refresh, ai, listing }) {
+  const [removePhoto, remove] = useState(false);
   const [photo, setPhoto] = useState("");
-  const [fields, set] = useState({ title: "", description: "", portions: "" });
+  const [fields, set] = useState({
+    title: listing?.title || "",
+    description: listing?.description || "",
+    portions: listing?.portions || "",
+  });
   const [message, say] = useState("");
   const [busy, wait] = useState(false);
   const bind = (name) => ({
@@ -58,7 +64,9 @@ function Form({ close, refresh, ai }) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
     run(async () => {
-      await api("donations", {
+      await api(listing ? "donations/" + listing._id + "/edit" : "donations", {
+        diet: data.diet,
+        removePhoto,
         ...fields,
         ...(photo ? { photo } : {}),
         portions: Number(fields.portions),
@@ -72,12 +80,24 @@ function Form({ close, refresh, ai }) {
   return (
     <form onSubmit={submit}>
       <div className="row">
-        <h2>Share surplus food</h2>
+        <h2>{listing ? "Edit donation" : "Share surplus food"}</h2>
         <button type="button" className="light" onClick={close}>
           Cancel
         </button>
       </div>
       <fieldset disabled={busy}>
+        {listing?.hasPhoto && !photo && (
+          <>
+            {!removePhoto && <FoodPhoto item={listing} />}
+            <button
+              type="button"
+              className="light"
+              onClick={() => remove(!removePhoto)}
+            >
+              {removePhoto ? "Keep current photo" : "Remove current photo"}
+            </button>
+          </>
+        )}
         <PhotoPicker photo={photo} setPhoto={setPhoto} run={run} />
         {!ai && <p>✦ Gemini drafting is offline. Enter details below.</p>}
         {ai && (
@@ -115,6 +135,17 @@ function Form({ close, refresh, ai }) {
           <input required maxLength="70" {...bind("title")} />
         </label>
         <label>
+          Food type
+          <select name="diet" required defaultValue={listing?.diet || ""}>
+            <option value="" disabled>
+              Choose food type
+            </option>
+            <option>Veg</option>
+            <option>Non-Veg</option>
+            <option>Unspecified</option>
+          </select>
+        </label>
+        <label>
           Portions
           <input
             required
@@ -129,13 +160,19 @@ function Form({ close, refresh, ai }) {
           <input
             required
             name="location"
+            defaultValue={listing?.location}
             maxLength="100"
             placeholder="Community centre, Sector 17, Chandigarh"
           />
         </label>
         <label>
           Collect before (local time)
-          <input required type="datetime-local" name="deadline" />
+          <input
+            required
+            type="datetime-local"
+            name="deadline"
+            defaultValue={localTime(listing?.deadline)}
+          />
         </label>
         <label>
           Packaging and known allergens
@@ -145,7 +182,9 @@ function Form({ close, refresh, ai }) {
           Listings are public. Leave out personal contact details and home
           addresses.
         </p>
-        <button>{busy ? "Working…" : "Publish donation"}</button>
+        <button>
+          {busy ? "Working…" : listing ? "Save changes" : "Publish donation"}
+        </button>
       </fieldset>
       <p role="status">{message}</p>
     </form>
@@ -185,6 +224,26 @@ function App() {
   const [data, set] = useState(null),
     [error, warn] = useState(""),
     [form, show] = useState(false);
+  const [diet, setDiet] = useState("All");
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    if (!profile || form) return;
+    const handle = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(handle);
+  }, [profile, form]);
+  async function deleteItem(item) {
+    if (!window.confirm("Delete " + item.title + "? This cannot be undone."))
+      return;
+    wait(true);
+    try {
+      await api("donations/" + item._id + "/delete", {});
+      await refresh();
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      wait(false);
+    }
+  }
   const [filter, choose] = useState("Available"),
     [query, search] = useState(""),
     [busy, wait] = useState(false);
@@ -206,7 +265,9 @@ function App() {
     wait(true);
     try {
       const result = await api("donations/" + id + "/" + action, body);
-      choose(result.item.status);
+      choose(
+        result.item.status === "Collected" ? "History" : result.item.status,
+      );
       await refresh();
     } catch (e) {
       await refresh();
@@ -215,11 +276,18 @@ function App() {
       wait(false);
     }
   }
-  const items = data?.items || [];
+  const items = (data?.items || []).filter(
+    (i) =>
+      ["Collected", "Expired"].includes(i.status) ||
+      Date.parse(i.deadline) > now,
+  );
   const available = items.filter((i) => i.status === "Available");
   const matches = items.filter(
     (i) =>
-      i.status === filter &&
+      (filter === "History"
+        ? ["Expired", "Collected"].includes(i.status)
+        : i.status === filter) &&
+      (diet === "All" || i.diet === diet) &&
       (i.title + " " + i.location)
         .toLowerCase()
         .includes(query.toLowerCase().trim()),
@@ -261,9 +329,13 @@ function App() {
         {intro && <Paper finish={finish} />}
         {profile && (
           <>
-            <b>
-              {profile.name} · {profile.role}
-            </b>
+            <button
+              className="light"
+              disabled={!data?.profile}
+              onClick={() => show("profile")}
+            >
+              My profile · {profile.name}
+            </button>
             <button className="light" onClick={leave}>
               {window.rescueDemo ? "Change role" : "Sign out"}
             </button>
@@ -282,32 +354,53 @@ function App() {
       )}
       {!profile ? (
         <Landing api={api} enter={enter} />
+      ) : form === "profile" ? (
+        <Account
+          details={data.profile}
+          role={profile.role}
+          close={() => show(false)}
+          save={async (fields) => {
+            const result = await api("profile", fields);
+            enter({
+              role: profile.role,
+              name: result.fullName,
+              session: sessionStorage.session,
+            });
+            show(false);
+            await refresh();
+          }}
+        />
       ) : form ? (
         <Form
+          listing={form === true ? null : form}
           ai={data?.ai}
           close={() => show(false)}
           refresh={() => {
             search("");
+            setDiet("All");
             choose("Available");
             refresh();
           }}
         />
       ) : (
         <>
-          <section>
-            <h1>{donor ? "My donations" : "Community pickups"}</h1>
-            <p>
-              {data
-                ? available.reduce((sum, i) => sum + i.portions, 0) +
-                  " portions available across " +
-                  available.length +
-                  " listings"
-                : "Checking availability…"}
-            </p>
+          <section className="summary">
+            <div>
+              <h1>{donor ? "My donations" : "Community pickups"}</h1>
+              <p>
+                {data
+                  ? available.reduce((sum, i) => sum + i.portions, 0) +
+                    " portions available across " +
+                    available.length +
+                    (available.length === 1 ? " listing" : " listings")
+                  : "Checking availability…"}
+              </p>
+            </div>
+            <Impact items={items} />
           </section>
           <nav className="row">
             <div>
-              {["Available", "Reserved", "Collected"].map((t) => (
+              {["Available", "Reserved", "History"].map((t) => (
                 <button
                   key={t}
                   className={filter === t ? "" : "light"}
@@ -317,6 +410,16 @@ function App() {
                 </button>
               ))}
             </div>
+            <select
+              className="diet"
+              aria-label="Filter food type"
+              value={diet}
+              onChange={(e) => setDiet(e.target.value)}
+            >
+              <option value="All">All food</option>
+              <option>Veg</option>
+              <option>Non-Veg</option>
+            </select>
             <input
               aria-label="Search"
               placeholder="Search food or city"
@@ -326,20 +429,25 @@ function App() {
           </nav>
           {data && !matches.length && (
             <aside>
-              {query
-                ? "No matching listings."
-                : filter === "Available"
-                  ? "No food available yet."
-                  : "No " +
-                    filter.toLowerCase() +
-                    " listings in this pickup window."}
+              {filter === "History"
+                ? "No matching past pickups."
+                : query || diet !== "All"
+                  ? "No matching listings."
+                  : filter === "Available"
+                    ? "No food available yet."
+                    : "No " +
+                      filter.toLowerCase() +
+                      " listings in this pickup window."}
             </aside>
           )}
           <div className="grid">
             {matches.map((i) => (
               <article key={i._id}>
                 <FoodPhoto item={i} />
-                <b>{i.portions} portions</b>
+                <div className="row">
+                  <b>{i.portions} portions</b>
+                  <b>{i.diet || "Unspecified"}</b>
+                </div>
                 <h2>{i.title}</h2>
                 <p>
                   {i.description ||
@@ -347,7 +455,37 @@ function App() {
                 </p>
                 <footer>
                   ⌖ {i.location}
-                  <p>Collect by {new Date(i.deadline).toLocaleString()}</p>
+                  {filter === "History" ? (
+                    <p>
+                      {i.status} ·{" "}
+                      {new Date(i.collectedAt || i.deadline).toLocaleString()}
+                    </p>
+                  ) : (
+                    <>
+                      <p>Collect by {new Date(i.deadline).toLocaleString()}</p>
+                      <p
+                        className={
+                          Date.parse(i.deadline) - now < 3600000
+                            ? "urgent"
+                            : "clock"
+                        }
+                      >
+                        {timeLeft(i.deadline, now)}
+                      </p>
+                    </>
+                  )}
+                  {donor && filter === "Available" && (
+                    <div className="row">
+                      <button onClick={() => show(i)}>Edit</button>
+                      <button
+                        disabled={busy}
+                        className="light danger"
+                        onClick={() => deleteItem(i)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
                   {donor && i.volunteer && i.pickup && (
                     <div className="handover">
                       <strong>{i.volunteer.fullName}</strong>
@@ -418,9 +556,7 @@ function App() {
               </article>
             ))}
           </div>
-          <p>
-            Updates every 15 seconds · Listings disappear at their deadline.
-          </p>
+          <p>Updates every 15 seconds · Past pickups appear in History.</p>
         </>
       )}
     </main>

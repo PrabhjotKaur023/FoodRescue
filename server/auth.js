@@ -4,7 +4,7 @@ import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
 const derive = promisify(scrypt);
-const User = mongoose.model(
+export const User = mongoose.model(
   "User",
   new mongoose.Schema({
     username: { type: String, unique: true },
@@ -169,6 +169,37 @@ export function accounts(app, deliver = sendCode) {
     if (!user) return res.status(401).json({ error: "Please sign in again." });
     req.user = user;
     next();
+  });
+  app.post("/api/profile", async (req, res) => {
+    const { fullName, phone, city, kind, organization } = req.body || {};
+    const valid = (value) =>
+      typeof value === "string" &&
+      value.trim().length >= 2 &&
+      value.length <= 80;
+    const options =
+      req.user.role === "Donor"
+        ? ["Individual", "Restaurant", "Hotel"]
+        : ["Individual", "NGO"];
+    if (
+      !valid(fullName) ||
+      !valid(city) ||
+      typeof phone !== "string" ||
+      !/^\+?[0-9]{8,15}$/.test(phone) ||
+      !options.includes(kind) ||
+      (kind === "NGO" && !valid(organization))
+    )
+      return res
+        .status(400)
+        .json({ error: "Check your name, city, phone and affiliation." });
+    const details = {
+      fullName: fullName.trim(),
+      phone,
+      city: city.trim(),
+      kind,
+      organization: kind === "NGO" ? organization.trim() : "",
+    };
+    await User.updateOne({ _id: req.user.id }, { $set: details });
+    res.json(details);
   });
   app.post("/api/logout", async (req, res) => {
     await User.updateOne(

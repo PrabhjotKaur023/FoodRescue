@@ -568,3 +568,60 @@ b {
   object-fit: contain;
   margin-bottom: 4px;
 }
+
+.summary,
+.impact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+}
+.impact div {
+  font-size: 14px;
+  color: #ddedcc;
+}
+.impact strong {
+  display: block;
+  font-size: 30px;
+  color: white;
+}
+.diet {
+  width: auto;
+  margin: 0 0 0 auto;
+}
+.clock,
+.urgent {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #126046;
+}
+.urgent,
+.light.danger {
+  color: #a33723;
+}
+@media (max-width: 960px) {
+  nav.row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  nav > div {
+    grid-column: 1/-1;
+  }
+  .diet {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 540px) {
+  header.row button:not(.brand) {
+    max-width: 100%;
+    font-size: 13px;
+    padding: 9px;
+  }
+  .impact {
+    gap: 16px;
+  }
+  .impact div {
+    font-size: 12px;
+  }
+}

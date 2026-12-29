@@ -37,8 +37,10 @@ test("MongoDB pickup lifecycle", async (t) => {
     serverSelectionTimeoutMS: 4000,
   });
   const mailbox = new Map();
-  const server = createApp(async (email, code) =>
-    mailbox.set(email, code),
+  const notices = [];
+  const server = createApp(
+    async (email, code) => mailbox.set(email, code),
+    async (email, item) => notices.push([email, item.status]),
   ).listen(0, "127.0.0.1");
   t.after(async () => {
     server.close();
@@ -133,6 +135,32 @@ test("MongoDB pickup lifecycle", async (t) => {
   assert.ok((await image.arrayBuffer()).byteLength > 500);
   assert.equal((await fetch(url + "/" + item._id + "/photo")).status, 401);
   const path = "/" + item._id + "/";
+  const stranger = (await (await auth("bakery", "Donor")).json()).session;
+  assert.equal((await post(path + "delete", {}, stranger)).status, 409);
+  assert.equal((await post(path + "edit", data, stranger)).status, 409);
+  assert.equal((await post(path + "edit", data, volunteer)).status, 403);
+  const updated = await (
+    await post(path + "edit", { ...data, diet: "Veg", portions: 7 })
+  ).json();
+  assert.equal(updated.portions, 7);
+  assert.equal(updated.hasPhoto, true);
+  assert.equal(updated.diet, "Veg");
+  const disposable = await (await post("", data)).json();
+  assert.equal((await post("/" + disposable._id + "/delete")).status, 200);
+  const profile = await post(
+    "/../profile",
+    {
+      fullName: "Helper One",
+      phone: "9999999999",
+      kind: "NGO",
+      organization: "Example",
+      role: "Donor",
+      city: "Delhi",
+    },
+    volunteer,
+  );
+  assert.equal((await profile.json()).city, "Delhi");
+
   assert.equal((await post(path + "reserve")).status, 403);
   session = volunteer;
   const race = await Promise.all([
@@ -140,6 +168,8 @@ test("MongoDB pickup lifecycle", async (t) => {
     post(path + "reserve"),
   ]);
   assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await post(path + "delete", {}, donor)).status, 409);
+  assert.equal((await post(path + "edit", data, donor)).status, 409);
   const token = volunteer;
   assert.equal(
     (await post(path + "collect", { code: "111111" }, other)).status,
@@ -165,6 +195,19 @@ test("MongoDB pickup lifecycle", async (t) => {
   ).json();
   assert.equal(board.items[0].status, "Collected");
   assert.equal(board.items[0].claim, undefined);
+  assert.equal(board.items[0].portions, 7);
+  assert.ok(board.items[0].collectedAt);
+  assert.equal(await get(other), undefined);
+  await mongoose
+    .model("Donation")
+    .updateOne({ _id: item._id }, { deadline: new Date(0) });
+  assert.equal((await get(volunteer)).status, "Collected");
+  assert.equal((await get(donor)).status, "Collected");
+  assert.equal(
+    notices.filter(([, status]) => status === "Collected").length,
+    2,
+  );
+  assert.equal(notices.filter(([, status]) => status === "Reserved").length, 4);
 });
 
 test("Brevo sends only the intended signup message and handles rejection", async () => {
