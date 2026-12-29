@@ -18,7 +18,11 @@ async function api(path, body) {
           body: JSON.stringify(body),
         }
       : { headers: { "X-Session": sessionStorage.session || "" } },
-  );
+  ).catch(() => {
+    throw Error(
+      "Cannot reach Food Rescue. Check the server connection and try again.",
+    );
+  });
   if (response.status === 401 && !path.startsWith("auth/")) {
     sessionStorage.removeItem("session");
     sessionStorage.removeItem("profile");
@@ -149,10 +153,11 @@ function App() {
   const [intro, play] = useState(
     () =>
       !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-      !sessionStorage.profile && !location.hash,
+      !sessionStorage.profile &&
+      !location.hash,
   );
   const finish = React.useCallback(() => {
-    window.scrollTo(0,0);
+    window.scrollTo(0, 0);
     play(false);
   }, []);
   const [profile, identify] = useState(() =>
