@@ -71,3 +71,7 @@ Set BREVO_API_KEY and BREVO_SENDER_EMAIL in the server environment or local .env
 The signup code expires after ten minutes or five incorrect attempts. Resending after 60 seconds replaces the earlier code. Pending registrations and throttling are held in memory for a single server process. Restarting invalidates pending codes. Old username-only accounts need to register with email.
 
 Only the owning donor sees the reserving volunteer's name, phone, city, self-declared affiliation and handover code. Release or collection removes those details from the listing. After five failed pickup attempts, release and reserve again. The pickup code confirms handover, not identity. Use HTTPS, keep database access private and restrict provider quotas before public deployment.
+
+## Donation photos
+
+Donors can preview, replace or remove one optional JPEG, PNG or WebP up to 5 MB before posting. The browser resizes it and sends a JPEG. Sharp validates and re-encodes the image before MongoDB storage. The authenticated photo endpoint serves unexpired listings to volunteers and the owning donor. Photos are excluded from board polling and Gemini drafts.

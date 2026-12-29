@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { sendCode } from "./brevo.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -114,7 +115,23 @@ test("MongoDB pickup lifecycle", async (t) => {
     400,
   );
   assert.equal((await post("", { ...data, portions: 0 })).status, 400);
-  const item = await (await post("", data)).json();
+  assert.equal(
+    (await post("", { ...data, photo: "data:image/jpeg;base64,broken" }))
+      .status,
+    400,
+  );
+  const photo =
+    "data:image/jpeg;base64," +
+    readFileSync("public/meal.jpg").toString("base64");
+  const item = await (await post("", { ...data, photo })).json();
+  assert.equal(item.hasPhoto, true);
+  assert.equal(item.photo, undefined);
+  const image = await fetch(url + "/" + item._id + "/photo", {
+    headers: { "X-Session": volunteer },
+  });
+  assert.equal(image.headers.get("content-type"), "image/jpeg");
+  assert.ok((await image.arrayBuffer()).byteLength > 500);
+  assert.equal((await fetch(url + "/" + item._id + "/photo")).status, 401);
   const path = "/" + item._id + "/";
   assert.equal((await post(path + "reserve")).status, 403);
   session = volunteer;

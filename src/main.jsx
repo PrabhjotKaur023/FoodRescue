@@ -1,3 +1,4 @@
+import { PhotoPicker, FoodPhoto } from "./Photo.jsx";
 import Garden from "./Garden.jsx";
 import Landing from "./Landing.jsx";
 import Paper from "./Paper.jsx";
@@ -34,6 +35,7 @@ async function api(path, body) {
 }
 
 function Form({ close, refresh, ai }) {
+  const [photo, setPhoto] = useState("");
   const [fields, set] = useState({ title: "", description: "", portions: "" });
   const [message, say] = useState("");
   const [busy, wait] = useState(false);
@@ -58,6 +60,7 @@ function Form({ close, refresh, ai }) {
     run(async () => {
       await api("donations", {
         ...fields,
+        ...(photo ? { photo } : {}),
         portions: Number(fields.portions),
         location: data.location,
         deadline: new Date(data.deadline).toISOString(),
@@ -75,6 +78,7 @@ function Form({ close, refresh, ai }) {
         </button>
       </div>
       <fieldset disabled={busy}>
+        <PhotoPicker photo={photo} setPhoto={setPhoto} run={run} />
         {!ai && <p>✦ Gemini drafting is offline. Enter details below.</p>}
         {ai && (
           <details>
@@ -334,6 +338,7 @@ function App() {
           <div className="grid">
             {matches.map((i) => (
               <article key={i._id}>
+                <FoodPhoto item={i} />
                 <b>{i.portions} portions</b>
                 <h2>{i.title}</h2>
                 <p>

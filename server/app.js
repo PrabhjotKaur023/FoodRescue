@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { makeCode } from "./brevo.js";
 import express from "express";
 import mongoose from "mongoose";
@@ -18,6 +19,8 @@ const Donation = mongoose.model(
         enum: ["Available", "Reserved", "Collected"],
         default: "Available",
       },
+      photo: { type: Buffer, select: false },
+      hasPhoto: Boolean,
       owner: String,
       pickup: String,
       tries: Number,
@@ -38,6 +41,7 @@ const fail = (res, code, error) => res.status(code).json({ error });
 
 export function createApp(deliver) {
   const app = express();
+  app.post("/api/donations", express.json({ limit: "1mb" }));
   app.use(express.json({ limit: "8kb" }));
   app.use(express.static("dist"));
   accounts(app, deliver);
@@ -59,6 +63,20 @@ export function createApp(deliver) {
     );
     res.json({ items, ai: Boolean(process.env.GEMINI_API_KEY) });
   });
+  app.get("/api/donations/:id/photo", async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id))
+      return fail(res, 400, "Invalid ID.");
+    const record = await Donation.findOne({
+      _id: req.params.id,
+      deadline: { $gt: new Date() },
+      ...(req.user.role === "Donor" ? { owner: req.user.id } : {}),
+    }).select("+photo");
+    if (!record?.photo) return fail(res, 404, "Photo unavailable.");
+    res
+      .set("Cache-Control", "private, no-store")
+      .type("image/jpeg")
+      .send(record.photo);
+  });
   app.post("/api/donations", allow("Donor"), async (req, res) => {
     const {
       title,
@@ -76,7 +94,30 @@ export function createApp(deliver) {
     ) {
       return fail(res, 400, "Enter whole portions and a future pickup time.");
     }
+    let photo;
+    if (req.body.photo !== undefined) {
+      const value = req.body.photo;
+      if (
+        typeof value !== "string" ||
+        !value.startsWith("data:image/jpeg;base64,")
+      )
+        return fail(res, 400, "Expected a JPEG photo.");
+      try {
+        const source = sharp(Buffer.from(value.split(",")[1], "base64"), {
+          limitInputPixels: 2000000,
+        });
+        if ((await source.metadata()).format !== "jpeg") throw Error();
+        photo = await source
+          .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 80 })
+          .toBuffer();
+      } catch {
+        return fail(res, 400, "Invalid photo. Choose another image.");
+      }
+    }
     const item = await Donation.create({
+      photo,
+      hasPhoto: Boolean(photo),
       owner: req.user.id,
       title: title.trim(),
       description: description.trim(),
@@ -84,7 +125,9 @@ export function createApp(deliver) {
       portions,
       deadline,
     });
-    res.status(201).json(item);
+    const result = item.toObject();
+    delete result.photo;
+    res.status(201).json(result);
   });
   app.post(
     "/api/donations/:id/:action",

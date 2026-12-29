@@ -538,3 +538,33 @@ b {
 .password-field button:hover {
   background: #edf4ef;
 }
+
+.photoBox {
+  margin: 16px 0;
+  border: 1px dashed #8baa97;
+  border-radius: 14px;
+  background: #f6faf4;
+  text-align: center;
+  padding: 12px;
+}
+.photoBox svg {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.photoBox p {
+  margin: 0 0 5px;
+  font-size: 13px;
+}
+.foodPhoto {
+  width: 100%;
+  aspect-ratio: 16/10;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+  margin-bottom: 16px;
+}
+.photoBox .foodPhoto {
+  max-height: 240px;
+  object-fit: contain;
+  margin-bottom: 4px;
+}
