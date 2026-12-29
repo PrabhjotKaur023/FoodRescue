@@ -4,9 +4,9 @@ A neighbourhood pickup board for surplus food. A donor shares a public meeting p
 
 ## Short interactive demo
 
-1. Open the app and click **Share food**. If Gemini is configured, open **Draft with Gemini**, enter “12 wrapped sandwiches containing wheat” and generate a draft. Review all fields or enter them manually.
+1. Choose Donor, register a username and password, then click **Share food**. If Gemini is configured, open **Draft with Gemini**, enter “12 wrapped sandwiches containing wheat” and generate a draft. Review all fields or enter them manually.
 2. Add a public pickup point, city and a time an hour from now. Publish and search by city.
-3. Open the board in a second browser. Reserve in the first. Refresh the second and open **Reserved** to see that only the original browser has pickup controls.
+3. Use a separate browser to register as Volunteer and reserve the listing. Refresh the donor board and check Reserved. Only the reserving volunteer can confirm or release it.
 4. Release the reservation, reserve again and confirm pickup. Refresh and check **Collected**. All three views exclude listings past the deadline.
 
 ## Run locally
@@ -33,21 +33,22 @@ Push the project files to GitHub with package.json at the root. Connect the repo
 | GEMINI_API_KEY | Optional server secret from Google AI Studio |
 | GEMINI_MODEL | A model available to your key that supports generateContent and JSON output |
 
-Allow the hosting service's outbound addresses in Atlas. Leave PORT to the host. Keep secrets out of Git, browser code and screenshots. Check /api/donations on the deployed host and run the demo above.
+Allow the hosting service's outbound addresses in Atlas. Leave PORT to the host. Keep secrets out of Git, browser code and screenshots. Run the demo above on the deployed host.
 
 ## How it works
 
 - React and Vite render a responsive board with search and 15-second refreshes. Express serves the production files and JSON routes from one origin.
-- GET /api/donations returns up to 200 unexpired records, earliest deadline first. POST /api/donations validates strings, whole portions from 1 to 1000 and future deadlines.
+- POST /api/auth/register and /api/auth/login issue a 24-hour session. The server verifies the X-Session header and reads the role from MongoDB. Passwords use salted scrypt. Signing in replaces the previous session. POST /api/logout revokes it.
+- GET /api/donations returns up to 200 unexpired records, earliest deadline first. Donors see only their own listings. Volunteers see the community board. POST /api/donations validates strings, whole portions from 1 to 1000 and future deadlines.
 - POST /api/donations/:id/reserve uses a conditional MongoDB update through Mongoose. Two simultaneous attempts cannot both move the same listing from Available to Reserved.
-- The browser stores a random reservation token locally. Only its hash is persisted. The release and collect actions require the token in the Authorization header and a matching reserved record. A stale claim returns HTTP 409.
-- POST /api/draft sends only the notes to Gemini. The server selects three editable fields from the result. Neither pickup location nor deadline is inferred. The form remains usable when AI is unavailable.
+- Reservations store a volunteer account ID. Only that volunteer can release or collect. A stale claim returns HTTP 409.
+- Donor-only POST /api/draft sends only the notes to Gemini. The server selects three editable fields from the result. Neither pickup location nor deadline is inferred. The form remains usable when AI is unavailable.
 
 ## Testing and limitations
 
 Run npm test with MongoDB on localhost port 27017 or set TEST_URI in the shell for a dedicated test server. The suite creates and removes a randomly named test database. It covers invalid dates and quantities, concurrent reservations, wrong tokens, release, collection, persistence and malformed AI output. Gemini tests use simulated responses. A real API key is needed for a live smoke test.
 
-This is a demo for public listings. There are no user accounts, donor moderation or food safety checks. Losing browser storage loses reservation access. Expired records remain in MongoDB. AI requests have a shared six-per-minute process limit. Configure provider quotas before public use.
+This is a demo for public listings. Roles are self-selected at registration. There is no identity verification, password reset, donor moderation or food safety check. Expired records remain in MongoDB. AI requests have a shared six-per-minute process limit. Configure provider quotas before public use.
 
 ## AI development notes
 
@@ -55,6 +56,6 @@ Codex assisted with implementation and tests. Code0 Chat reported a missing Copi
 
 ## Board preview
 
-![Food Rescue board with sample donations](board.png)
+![Food Rescue landing page](board.png)
 
 The canvas intro plays once per session unless reduced motion is requested. Skip or replay it from the board.

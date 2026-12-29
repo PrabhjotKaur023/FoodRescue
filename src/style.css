@@ -285,3 +285,73 @@ article footer {
     max-width: 55%;
   }
 }
+.landing {
+  margin-top: 2vh;
+  padding-block: clamp(50px, 8vw, 104px);
+}
+.harvest {
+  position: absolute;
+  right: 6%;
+  top: 12%;
+  width: 32%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f6dca2;
+  box-shadow:
+    0 0 0 10px #faecc7,
+    0 0 0 12px #164333,
+    0 0 0 14px #faecc7;
+  transform: rotate(-12deg);
+  display: grid;
+  place-items: center;
+  font-size: min(11vw, 145px);
+}
+.harvest span {
+  position: absolute;
+  filter: drop-shadow(4px 9px 3px #62341044);
+}
+.harvest span:first-child {
+  transform: translate(-36%, -20%) rotate(-12deg);
+}
+.harvest span:nth-child(2) {
+  transform: translate(25%, 28%);
+}
+.harvest span:last-child {
+  transform: translate(40%, -32%) rotate(45deg);
+  z-index: -1;
+}
+.roles {
+  margin-top: 36px;
+}
+.roles article {
+  padding: 32px;
+}
+.roles small {
+  font-weight: bold;
+  color: #8c5526;
+}
+.roles h2 {
+  font-size: 36px;
+  margin: 8px 0 0;
+}
+.roles button {
+  margin-top: auto;
+}
+.roles p {
+  margin: 6px 0 24px;
+  font-size: 16px;
+}
+@media (max-width: 740px) {
+  .harvest {
+    display: none;
+  }
+  .landing p {
+    max-width: 100%;
+  }
+  .roles {
+    grid-template-columns: 1fr;
+  }
+  .roles article {
+    padding: 20px;
+  }
+}

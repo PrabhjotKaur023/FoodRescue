@@ -1,9 +1,10 @@
+import Landing from "./Landing.jsx";
 import Paper from "./Paper.jsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-async function api(path, body, token) {
+async function api(path, body) {
   const response = await fetch(
     "/api/" + path,
     body
@@ -11,12 +12,17 @@ async function api(path, body, token) {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: token || "",
+            "X-Session": sessionStorage.session || "",
           },
           body: JSON.stringify(body),
         }
-      : {},
+      : { headers: { "X-Session": sessionStorage.session || "" } },
   );
+  if (response.status === 401 && !path.startsWith("auth/")) {
+    sessionStorage.removeItem("session");
+    sessionStorage.removeItem("profile");
+    location.reload();
+  }
   const result = await response.json();
   if (!response.ok) throw Error(result.error);
   return result;
@@ -64,6 +70,7 @@ function Form({ close, refresh, ai }) {
         </button>
       </div>
       <fieldset disabled={busy}>
+        {!ai && <p>✦ Gemini drafting is offline. Enter details below.</p>}
         {ai && (
           <details>
             <summary>✦ Draft with Gemini</summary>
@@ -146,6 +153,24 @@ function App() {
     sessionStorage.setItem("introSeen", "1");
     play(false);
   }, []);
+  const [profile, identify] = useState(() =>
+    JSON.parse(sessionStorage.profile || "null"),
+  );
+  const donor = profile?.role === "Donor";
+  function enter({ session, role, name }) {
+    sessionStorage.session = session;
+    sessionStorage.profile = JSON.stringify({ name, role });
+    identify({ role, name });
+  }
+  async function leave() {
+    try {
+      await api("logout", {});
+    } finally {
+      sessionStorage.removeItem("session");
+      sessionStorage.removeItem("profile");
+      location.reload();
+    }
+  }
   const [data, set] = useState(null),
     [error, warn] = useState(""),
     [form, show] = useState(false);
@@ -161,20 +186,15 @@ function App() {
     }
   }
   useEffect(() => {
+    if (!profile) return;
     refresh();
     const timer = setInterval(refresh, 15000);
     return () => clearInterval(timer);
-  }, []);
+  }, [profile]);
   async function change(id, action) {
     wait(true);
     try {
-      const result = await api(
-        "donations/" + id + "/" + action,
-        {},
-        localStorage.getItem(id),
-      );
-      if (result.token) localStorage.setItem(id, result.token);
-      else localStorage.removeItem(id);
+      const result = await api("donations/" + id + "/" + action, {});
       choose(result.item.status);
       await refresh();
     } catch (e) {
@@ -201,16 +221,30 @@ function App() {
         <button className="replay" onClick={() => play(true)}>
           ↻ Replay intro
         </button>
-        <button onClick={() => show(!form)}>
-          {form ? "View board" : "+ Share food"}
-        </button>
+        {profile && (
+          <>
+            <b>
+              {profile.name} · {profile.role}
+            </b>
+            <button className="light" onClick={leave}>
+              {window.rescueDemo ? "Change role" : "Sign out"}
+            </button>
+          </>
+        )}
+        {donor && (
+          <button onClick={() => show(!form)}>
+            {form ? "View board" : "+ Share food"}
+          </button>
+        )}
       </header>
       {error && (
         <p role="alert">
           {error} <button onClick={refresh}>Retry</button>
         </p>
       )}
-      {form ? (
+      {!profile ? (
+        <Landing api={api} enter={enter} />
+      ) : form ? (
         <Form
           ai={data?.ai}
           close={() => show(false)}
@@ -223,7 +257,7 @@ function App() {
       ) : (
         <>
           <section>
-            <small>COMMUNITY PICKUP BOARD</small>
+            <small>{donor ? "MY DONATIONS" : "COMMUNITY PICKUP BOARD"}</small>
             <h1>
               Good food.
               <br />
@@ -265,7 +299,7 @@ function App() {
               {query
                 ? "No matching listings."
                 : filter === "Available"
-                  ? "No food available yet. Share the first donation."
+                  ? "No food available yet."
                   : "No " +
                     filter.toLowerCase() +
                     " listings in this pickup window."}
@@ -283,7 +317,7 @@ function App() {
                 <footer>
                   ⌖ {i.location}
                   <p>Collect by {new Date(i.deadline).toLocaleString()}</p>
-                  {filter === "Available" && (
+                  {!donor && filter === "Available" && (
                     <button
                       disabled={busy}
                       onClick={() => change(i._id, "reserve")}
@@ -291,8 +325,9 @@ function App() {
                       Reserve pickup →
                     </button>
                   )}
-                  {filter === "Reserved" &&
-                    (localStorage.getItem(i._id) ? (
+                  {!donor &&
+                    filter === "Reserved" &&
+                    (i.mine ? (
                       <>
                         <button
                           disabled={busy}
@@ -316,8 +351,7 @@ function App() {
             ))}
           </div>
           <p>
-            Updates every 15 seconds · Pickup controls stay in the reserving
-            browser. Listings disappear at their deadline.
+            Updates every 15 seconds · Listings disappear at their deadline.
           </p>
         </>
       )}
