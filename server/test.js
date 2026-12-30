@@ -186,5 +186,26 @@ test("MongoDB pickup lifecycle", async (t) => {
   assert.equal((await get(volunteer)).status, "Collected");
   assert.equal((await get(donor)).status, "Collected");
   assert.deepEqual(notices, []);
-  assert.ok((await (await auth("kitchen", "Donor", "login")).json()).session);
+  const change = (currentPassword, newPassword, token = donor) =>
+    fetch(url.replace("/donations", "/profile/password"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Session": token },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  const old = "example-password";
+  const next = "replacement-password";
+  assert.equal((await change(old, next, "")).status, 401);
+  assert.equal((await change("wrong-password", next)).status, 400);
+  assert.equal((await change(old, old)).status, 400);
+  assert.equal((await change(old, "short")).status, 400);
+  const changed = await change(old, next);
+  assert.equal(changed.status, 200);
+  const fresh = (await changed.json()).session;
+  assert.ok(fresh && fresh !== donor);
+  assert.equal((await change(next, old)).status, 401);
+  assert.ok(await get(fresh));
+  assert.equal((await auth("kitchen", "Donor", "login")).status, 401);
+  assert.equal((await request("login", {
+    email: "kitchen@example.com", role: "Donor", password: next,
+  })).status, 200);
 });

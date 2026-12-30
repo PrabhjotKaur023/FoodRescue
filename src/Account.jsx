@@ -1,6 +1,56 @@
 import React, { useState } from "react";
 
-export function Account({ details, role, save, close }) {
+import { PasswordField } from "./PasswordField";
+
+function PasswordSettings({ changePassword }) {
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  const [saved, setSaved] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const { currentPassword, newPassword, confirmPassword } = Object.fromEntries(new FormData(form));
+    if (newPassword !== confirmPassword) return warn("New passwords do not match.");
+    wait(true);
+    warn("");
+    try {
+      await changePassword({ currentPassword, newPassword });
+      form.reset();
+      setSaved(true);
+    } catch (err) {
+      warn(err.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <form className="password-settings" onSubmit={submit}>
+      <details>
+        <summary>Change password</summary>
+        {saved ? <p role="status">Password updated. You’re still signed in.</p> : (
+          <fieldset disabled={busy}>
+            <PasswordField login name="currentPassword" label="Current password" />
+            <PasswordField name="newPassword" label="New password" />
+            <PasswordField confirm label="Confirm new password" />
+            <p role="alert">{error}</p>
+            <button>{busy ? "Updating…" : "Update password"}</button>
+          </fieldset>
+        )}
+      </details>
+    </form>
+  );
+}
+
+export function Account({ changePassword, ...props }) {
+  return (
+    <>
+      <ProfileForm {...props} />
+      <PasswordSettings changePassword={changePassword} />
+    </>
+  );
+}
+
+function ProfileForm({ details, role, save, close }) {
   const [kind, setKind] = useState(details.kind);
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
@@ -19,7 +69,7 @@ export function Account({ details, role, save, close }) {
       }}
     >
       <div className="row">
-        <h2>My profile</h2>
+        <h2>Profile settings</h2>
         <button type="button" className="light" onClick={close}>
           Cancel
         </button>

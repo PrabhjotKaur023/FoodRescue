@@ -339,7 +339,7 @@ function App() {
               disabled={!data?.profile}
               onClick={() => show("profile")}
             >
-              My profile · {profile.name}
+              Profile settings · {profile.name}
             </button>
             <button className="light" onClick={leave}>
               {window.rescueDemo ? "Change role" : "Sign out"}
@@ -361,6 +361,10 @@ function App() {
         <Landing api={api} enter={enter} />
       ) : form === "profile" ? (
         <Account
+          changePassword={async (fields) => {
+            const result = await api("profile/password", fields);
+            sessionStorage.session = result.session;
+          }}
           details={data.profile}
           role={profile.role}
           close={() => show(false)}
@@ -560,7 +564,6 @@ function App() {
               </article>
             ))}
           </div>
-          <p>Updates every 15 seconds · Past pickups appear in History.</p>
         </>
       )}
     </main>

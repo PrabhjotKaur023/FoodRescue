@@ -25,7 +25,7 @@ const digest = (value) => createHash("sha256").update(value).digest("hex");
 export function accounts(app) {
   let reset = 0,
     attempts = 0;
-  app.post("/api/auth/:mode", async (req, res) => {
+  function limitAttempts(req, res, next) {
     if (Date.now() > reset) {
       attempts = 0;
       reset = Date.now() + 60000;
@@ -33,6 +33,10 @@ export function accounts(app) {
     if (++attempts > 40)
       return res.status(429).json({ error: "Try again in a minute." });
 
+    next();
+  }
+
+  app.post("/api/auth/:mode", limitAttempts, async (req, res) => {
     const fail = (status, error) => res.status(status).json({ error });
     const { mode } = req.params;
     const {
@@ -125,6 +129,28 @@ export function accounts(app) {
     if (!user) return res.status(401).json({ error: "Please sign in again." });
     req.user = user;
     next();
+  });
+  app.post("/api/profile/password", limitAttempts, async (req, res) => {
+    const { currentPassword, newPassword } = req.body || {};
+    const user = req.user;
+    const fail = (error) => res.status(400).json({ error });
+    if (![currentPassword, newPassword].every(
+      (value) => typeof value === "string" && value.length >= 10 && value.length <= 128
+    )) return fail("Passwords must be 10 to 128 characters long.");
+    if (currentPassword === newPassword) return fail("Choose a different password.");
+    if (!timingSafeEqual(user.passwordHash, await derive(currentPassword, user.salt, 64)))
+      return fail("Current password is incorrect.");
+
+    const salt = randomBytes(16).toString("hex");
+    const passwordHash = await derive(newPassword, salt, 64);
+    const session = randomBytes(32).toString("hex");
+    const result = await User.updateOne(
+      { _id: user._id, sessionHash: user.sessionHash, passwordHash: user.passwordHash },
+      { $set: { salt, passwordHash, sessionHash: digest(session) } },
+    );
+    if (!result.modifiedCount)
+      return res.status(401).json({ error: "Please sign in again." });
+    res.json({ session });
   });
   app.post("/api/profile", async (req, res) => {
     const { fullName, phone, city, kind, organization } = req.body || {};

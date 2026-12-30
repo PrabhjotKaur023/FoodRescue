@@ -625,3 +625,7 @@ b {
     font-size: 12px;
   }
 }
+
+.password-settings { margin-top: 18px; }
+.password-settings details { margin: 0; }
+.password-settings summary { cursor: pointer; font-weight: 700; }
