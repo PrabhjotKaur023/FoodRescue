@@ -42,7 +42,7 @@ const Donation = mongoose.model(
 
 const fail = (res, code, error) => res.status(code).json({ error });
 
-export function createApp(deliver, notify = sendUpdate) {
+export function createApp(notify = sendUpdate) {
   const app = express();
   app.post(
     ["/api/donations", "/api/donations/:id/edit"],
@@ -50,7 +50,7 @@ export function createApp(deliver, notify = sendUpdate) {
   );
   app.use(express.json({ limit: "8kb" }));
   app.use(express.static("dist"));
-  accounts(app, deliver);
+  accounts(app);
   app.get("/api/donations", async (req, res) => {
     const donor = req.user.role === "Donor";
     const now = new Date();
@@ -282,7 +282,7 @@ export function createApp(deliver, notify = sendUpdate) {
           const donor = await User.findById(item.owner).select(
             "username verified",
           );
-          const recipients = [req.user.username];
+          const recipients = req.user.verified ? [req.user.username] : [];
           if (donor?.verified) recipients.push(donor.username);
           await Promise.all(recipients.map((email) => notify(email, item)));
         } catch {

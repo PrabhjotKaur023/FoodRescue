@@ -2,20 +2,6 @@ import { randomInt } from "node:crypto";
 
 export const makeCode = () => String(randomInt(100000, 1000000));
 
-export function sendCode(email, code, request, config) {
-  return send(
-    email,
-    {
-      subject: "Verify your Food Rescue email",
-      textContent:
-        "Your Food Rescue signup code is " +
-        code +
-        ". It expires in 10 minutes. Do not share it. If you did not request this, ignore this email.",
-    },
-    request,
-    config,
-  );
-}
 export function sendUpdate(email, item) {
   const reserved = item.status === "Reserved";
   return send(email, {

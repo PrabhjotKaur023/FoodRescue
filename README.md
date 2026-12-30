@@ -65,7 +65,7 @@ FoodRescue addresses this problem by providing a digital platform that simplifie
 
 ### Notifications
 
-- Brevo API integration for email notifications.
+- Direct signup with email and password. Optional Brevo pickup notifications only for previously verified addresses.
 - Communication related to donation and pickup activities.
 
 ## 🛠️ Technology Stack
@@ -226,7 +226,7 @@ Testing focuses on validating major application workflows, API behavior, and dat
 | Invalid input | Invalid data is handled appropriately |
 | Database connection | Backend connects to MongoDB Atlas |
 | AI integration | Gemini requests return appropriate responses |
-| Email integration | Notification requests are processed |
+| Email integration | Unverified addresses receive no notifications |
 
 The table describes expected behavior. Final execution results should be recorded after testing.
 
@@ -304,7 +304,7 @@ Sensitive environment variables are configured through the hosting platform rath
 
 - Render free instances may experience cold-start delays.
 - AI functionality depends on Gemini API availability and usage limits.
-- Email functionality depends on Brevo API configuration and service availability.
+- New accounts do not verify email ownership and receive no emails. Pickup codes remain required.
 - Internet connectivity is required for cloud-based functionality.
 - Food quality and safety require verification by donors and recipients.
 

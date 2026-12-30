@@ -51,11 +51,9 @@ export default function Landing({ enter, api }) {
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   const [kind, setKind] = useState("Individual");
-  const [pending, setPending] = useState(null);
   React.useEffect(() => {
     function home() {
       pick("");
-      setPending(null);
       toggle(false);
       setKind("Individual");
       warn("");
@@ -84,30 +82,18 @@ export default function Landing({ enter, api }) {
       wait(false);
     }
   }
-  async function request(fields) {
-    const result = await api("auth/register", fields);
-    setPending({ fields, challenge: result.challenge });
-  }
   function submit(e) {
     e.preventDefault();
     const { confirmPassword, ...fields } = Object.fromEntries(
       new FormData(e.currentTarget),
     );
-    if (!pending && !login && confirmPassword !== fields.password) {
+    if (!login && confirmPassword !== fields.password) {
       warn("Passwords do not match. Please re-enter your password.");
       e.currentTarget.elements.confirmPassword.focus();
       return;
     }
     run(async () => {
-      if (pending)
-        return enter(
-          await api("auth/verify", {
-            challenge: pending.challenge,
-            code: fields.code,
-          }),
-        );
-      if (login) return enter(await api("auth/login", { ...fields, role }));
-      await request({ ...fields, role });
+      enter(await api(login ? "auth/login" : "auth/register", { ...fields, role }));
     });
   }
   if (role)
@@ -116,7 +102,7 @@ export default function Landing({ enter, api }) {
         {" "}
         <form
           className="account"
-          key={pending ? "verify" : login ? "login" : "signup"}
+          key={login ? "login" : "signup"}
           onSubmit={submit}
         >
           <button
@@ -125,7 +111,6 @@ export default function Landing({ enter, api }) {
             type="button"
             onClick={() => {
               pick("");
-              setPending(null);
               setKind("Individual");
               warn("");
             }}
@@ -134,7 +119,7 @@ export default function Landing({ enter, api }) {
           </button>
           <h2>
             {role} ·{" "}
-            {pending ? "Verify email" : login ? "Sign in" : "Create account"}
+            {login ? "Sign in" : "Create account"}
           </h2>
           <fieldset disabled={busy}>
             {login && (
@@ -146,132 +131,96 @@ export default function Landing({ enter, api }) {
                 </select>
               </label>
             )}
-            {pending ? (
+            {!login && (
               <>
-                <p>
-                  Enter the six-digit code sent to {pending.fields.email}. It
-                  expires in 10 minutes.
-                </p>
                 <label>
-                  Email code
+                  Full name
                   <input
-                    name="code"
+                    name="fullName"
+                    autoComplete="name"
                     required
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
+                    minLength={2}
+                    maxLength={80}
                   />
                 </label>
-              </>
-            ) : (
-              <>
-                {!login && (
-                  <>
-                    <label>
-                      Full name
-                      <input
-                        name="fullName"
-                        autoComplete="name"
-                        required
-                        minLength={2}
-                        maxLength={80}
-                      />
-                    </label>
-                    <div className="pair">
-                      <label>
-                        Phone
-                        <input
-                          name="phone"
-                          type="tel"
-                          autoComplete="tel"
-                          required
-                          placeholder="8–15 digits"
-                          maxLength={16}
-                        />
-                      </label>
-                      <label>
-                        City
-                        <input
-                          name="city"
-                          required
-                          minLength={2}
-                          maxLength={80}
-                        />
-                      </label>
-                    </div>
-                    <label>
-                      {role} type
-                      <select
-                        name="kind"
-                        value={kind}
-                        onChange={(e) => setKind(e.target.value)}
-                      >
-                        {(role === "Donor"
-                          ? ["Individual", "Restaurant", "Hotel"]
-                          : ["Individual", "NGO"]
-                        ).map((t) => (
-                          <option key={t}>{t}</option>
-                        ))}
-                      </select>
-                    </label>
-                    {kind === "NGO" && (
-                      <label>
-                        Organization name (self-declared)
-                        <input
-                          required
-                          name="organization"
-                          minLength={2}
-                          maxLength={80}
-                        />
-                      </label>
-                    )}
-                  </>
+                <div className="pair">
+                  <label>
+                    Phone
+                    <input
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      required
+                      placeholder="8–15 digits"
+                      maxLength={16}
+                    />
+                  </label>
+                  <label>
+                    City
+                    <input
+                      name="city"
+                      required
+                      minLength={2}
+                      maxLength={80}
+                    />
+                  </label>
+                </div>
+                <label>
+                  {role} type
+                  <select
+                    name="kind"
+                    value={kind}
+                    onChange={(e) => setKind(e.target.value)}
+                  >
+                    {(role === "Donor"
+                      ? ["Individual", "Restaurant", "Hotel"]
+                      : ["Individual", "NGO"]
+                    ).map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+                {kind === "NGO" && (
+                  <label>
+                    Organization name (self-declared)
+                    <input
+                      required
+                      name="organization"
+                      minLength={2}
+                      maxLength={80}
+                    />
+                  </label>
                 )}
-                <label>
-                  Email
-                  <input
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    required
-                    maxLength={254}
-                  />
-                </label>
-                <PasswordField login={login} />
-                {!login && <PasswordField confirm />}
               </>
             )}
+            <label>
+              Email
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+              />
+            </label>
+            <PasswordField login={login} />
+            {!login && <PasswordField confirm />}
             <p role="alert">{error}</p>
             <button>
               {busy
                 ? "Please wait…"
-                : pending
-                  ? "Verify & continue"
-                  : login
-                    ? "Sign in"
-                    : "Send email code"}
+                : login ? "Sign in" : "Create account"}
             </button>
-            {pending ? (
-              <button
-                type="button"
-                className="light"
-                onClick={() => run(() => request(pending.fields))}
-              >
-                Resend after 60s
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="light"
-                onClick={() => {
-                  toggle(!login);
-                  warn("");
-                }}
-              >
-                {login ? "New here? Register" : "Already registered? Sign in"}
-              </button>
-            )}
+            <button
+              type="button"
+              className="light"
+              onClick={() => {
+                toggle(!login);
+                warn("");
+              }}
+            >
+              {login ? "New here? Register" : "Already registered? Sign in"}
+            </button>
           </fieldset>
         </form>
       </>

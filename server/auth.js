@@ -1,4 +1,3 @@
-import { sendCode, makeCode } from "./brevo.js";
 import mongoose from "mongoose";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -23,9 +22,7 @@ export const User = mongoose.model(
 );
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
-export function accounts(app, deliver = sendCode) {
-  const pending = new Map(),
-    cooldown = new Map();
+export function accounts(app) {
   let reset = 0,
     attempts = 0;
   app.post("/api/auth/:mode", async (req, res) => {
@@ -47,101 +44,56 @@ export function accounts(app, deliver = sendCode) {
       city,
       kind,
       organization,
-      code,
-      challenge,
     } = req.body || {};
-    const now = Date.now();
-    for (const [key, value] of pending)
-      if (value.expires <= now) pending.delete(key);
-    for (const [key, value] of cooldown) if (value <= now) cooldown.delete(key);
     let user;
-    if (mode === "verify") {
-      const entry = pending.get(challenge);
-      if (!entry) return fail(400, "Code expired. Request another code.");
-      if (typeof code !== "string" || code !== entry.code) {
-        if (--entry.left <= 0) pending.delete(challenge);
-        return fail(400, "Incorrect code. " + entry.left + " attempts left.");
-      }
-      pending.delete(challenge);
-      try {
-        user = await User.create(entry.profile);
-      } catch (e) {
-        if (e.code === 11000)
-          return fail(409, "Account already exists. Sign in.");
-        throw e;
-      }
-    } else {
+    if (
+      typeof email !== "string" ||
+      email.length > 254 ||
+      !/^\S+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+      typeof password !== "string" ||
+      password.length < 10 ||
+      password.length > 128 ||
+      !["Donor", "Volunteer"].includes(role)
+    )
+      return fail(400, "Check email, role and password length (10–128).");
+    const username = email.trim().toLowerCase();
+    if (mode === "register") {
+      const kinds =
+        role === "Donor"
+          ? ["Individual", "Restaurant", "Hotel"]
+          : ["Individual", "NGO"];
+      const valid = (v) =>
+        typeof v === "string" && v.trim().length >= 2 && v.length <= 80;
       if (
-        typeof email !== "string" ||
-        email.length > 254 ||
-        !/^\S+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-        typeof password !== "string" ||
-        password.length < 10 ||
-        password.length > 128 ||
-        !["Donor", "Volunteer"].includes(role)
+        !valid(fullName) ||
+        !valid(city) ||
+        typeof phone !== "string" ||
+        !/^\+?[0-9]{8,15}$/.test(phone) ||
+        !kinds.includes(kind) ||
+        (kind === "NGO" && !valid(organization))
       )
-        return fail(400, "Check email, role and password length (10–128).");
-      const username = email.trim().toLowerCase();
-      if (mode === "register") {
-        const kinds =
-          role === "Donor"
-            ? ["Individual", "Restaurant", "Hotel"]
-            : ["Individual", "NGO"];
-        const valid = (v) =>
-          typeof v === "string" && v.trim().length >= 2 && v.length <= 80;
-        if (
-          !valid(fullName) ||
-          !valid(city) ||
-          typeof phone !== "string" ||
-          !/^\+?[0-9]{8,15}$/.test(phone) ||
-          !kinds.includes(kind) ||
-          (kind === "NGO" && !valid(organization))
-        )
-          return fail(
-            400,
-            "Check your name, city, phone (8–15 digits) and affiliation.",
-          );
-        if (cooldown.has(username))
-          return fail(429, "Wait 60 seconds before requesting a new code.");
-        cooldown.set(username, now + 60000);
-        if (await User.exists({ username }))
-          return fail(409, "Account already exists. Sign in.");
-        const salt = randomBytes(16).toString("hex");
-        const profile = {
-          username,
-          role,
-          fullName: fullName.trim(),
-          phone,
-          city: city.trim(),
-          kind,
-          organization: kind === "NGO" ? organization.trim() : "",
-          verified: true,
-          salt,
-          passwordHash: await derive(password, salt, 64),
-        };
-        const otp = makeCode();
-        try {
-          await deliver(username, otp);
-        } catch {
-          cooldown.delete(username);
-          return fail(
-            503,
-            "Email delivery unavailable. Check Brevo settings or try later.",
-          );
-        }
-        for (const [key, value] of pending)
-          if (value.profile.username === username) pending.delete(key);
-        const id = randomBytes(24).toString("hex");
-        pending.set(id, {
-          profile,
-          code: otp,
-          left: 5,
-          expires: Date.now() + 600000,
-        });
-        return res.status(202).json({ challenge: id });
-      }
+        return fail(
+          400,
+          "Check your name, city, phone (8–15 digits) and affiliation.",
+        );
+      if (await User.exists({ username }))
+        return fail(409, "Account already exists. Sign in.");
+      const salt = randomBytes(16).toString("hex");
+      user = new User({
+        username,
+        role,
+        fullName: fullName.trim(),
+        phone,
+        city: city.trim(),
+        kind,
+        organization: kind === "NGO" ? organization.trim() : "",
+        verified: false,
+        salt,
+        passwordHash: await derive(password, salt, 64),
+      });
+    } else {
       if (mode !== "login") return fail(404, "Unknown action.");
-      user = await User.findOne({ username, verified: true, role });
+      user = await User.findOne({ username, role });
       if (
         !user ||
         !timingSafeEqual(
@@ -154,7 +106,12 @@ export function accounts(app, deliver = sendCode) {
     const session = randomBytes(32).toString("hex");
     user.sessionHash = digest(session);
     user.expires = new Date(Date.now() + 86400000);
-    await user.save();
+    try {
+      await user.save();
+    } catch (error) {
+      if (error.code === 11000) return fail(409, "Account already exists. Sign in.");
+      throw error;
+    }
     res.json({ session, role: user.role, name: user.fullName });
   });
   app.use("/api", async (req, res, next) => {
@@ -163,7 +120,6 @@ export function accounts(app, deliver = sendCode) {
       session &&
       (await User.findOne({
         sessionHash: digest(session),
-        verified: true,
         expires: { $gt: new Date() },
       }));
     if (!user) return res.status(401).json({ error: "Please sign in again." });

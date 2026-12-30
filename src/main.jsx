@@ -498,7 +498,6 @@ function App() {
                         {i.volunteer.city} · {i.volunteer.phone}
                       </p>
                       <p>
-                        Email verified ·{" "}
                         {i.volunteer.organization
                           ? i.volunteer.organization +
                             " (self-declared NGO affiliation)"
