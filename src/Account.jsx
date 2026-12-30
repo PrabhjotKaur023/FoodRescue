@@ -71,7 +71,7 @@ function ProfileForm({ details, role, save, close }) {
       <div className="row">
         <h2>Profile settings</h2>
         <button type="button" className="light" onClick={close}>
-          Cancel
+          {role === "Volunteer" ? "← Back to dashboard" : "Cancel"}
         </button>
       </div>
       <p>
