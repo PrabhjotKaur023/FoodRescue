@@ -1,250 +1,119 @@
+<div align="center">
 
-# 🍲 FoodRescue – Connecting Surplus Food with Those in Need
+# 🌱 Food Rescue
 
-![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react)
-![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?logo=nodedotjs)
-![Express.js](https://img.shields.io/badge/Express.js-API-000000?logo=express)
-![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb)
-![Vercel](https://img.shields.io/badge/Vercel-Deployment-black?logo=vercel)
-![Render](https://img.shields.io/badge/Render-Hosting-46E3B7?logo=render)
+### From extra plates to fuller tables.
 
-## 📌 Project Overview
+A community pickup board where donors share surplus food and volunteers arrange collection before the deadline.
 
-FoodRescue is a full-stack MERN application designed to reduce food waste by connecting food donors with volunteers and communities in need.
+[![Open Food Rescue](https://img.shields.io/badge/Open_live_app-106047?style=for-the-badge&logo=vercel&logoColor=white)](https://food-rescue-vert.vercel.app/)
 
-The platform provides a centralized community board where surplus food can be listed, discovered, reserved, and collected. It aims to simplify food redistribution through technology while promoting sustainability and social responsibility.
+[Try a pickup](#try-a-pickup) · [Run locally](#run-locally) · [Architecture](#architecture) · [Tests](#tests) · [Limitations](#limitations)
 
-This project was developed as part of the Software Developer Intern technical assessment for **Frigga Cloud Labs**.
+</div>
 
-## 🌐 Live Demonstration
+![Food Rescue community board](./board.png)
 
-- **Live Application:** https://food-rescue-vert.vercel.app/
-- **GitHub Repository:** https://github.com/PrabhjotKaur023/FoodRescue
+## Try a pickup
 
-## 🎯 Problem Statement
+Imagine a kitchen has **20 extra portions of rice and roti** after lunch. The kitchen needs to know who is coming, and volunteers need to know whether the food is still available.
 
-Large quantities of edible food are wasted every day while many communities struggle with food insecurity.
+| Step | Donor | Volunteer |
+| :--- | :--- | :--- |
+| **1 · Available** | Post the portions, public pickup point, deadline and up to four photos. | Search by food or city, filter by diet and check the time left. |
+| **2 · Reserved** | Review the volunteer’s contact details and keep the pickup code private. | Reserve the listing or release it if plans change. |
+| **3 · Collected** | Share the six-digit code at handover. | Enter the code to confirm collection. Both dashboards update their totals. |
 
-The lack of a centralized coordination platform makes it difficult for food donors and volunteers to communicate and distribute surplus food efficiently.
+> **Local demo tip** — Open two browser windows with separate accounts, one per role. Use a future deadline and try releasing a reservation before completing it. Keep test listings off the public board.
 
-FoodRescue addresses this problem by providing a digital platform that simplifies food donation, discovery, reservation, and pickup coordination.
+### What else can you do?
 
-## ✨ Key Features
+- **Draft a listing** — Enter a note such as “Rice and roti for 20 people.” Gemini suggests a title, description and portion count. Review the fields before publishing or fill them manually.
+- **Manage photos** — Preview, add or remove JPG, PNG and WebP files up to 5 MB each. Browse the gallery with the previous and next buttons.
+- **Track impact** — See completed pickups and portions rescued. Expired listings appear in History without counting as collections.
+- **Manage your account** — Edit contact and affiliation details or change your password using your current password.
 
-### Food Donation Management
+## Run locally
 
-- Create and manage surplus food listings.
-- Provide food details, quantity, and pickup information.
-- Track donation availability and status.
-- Manage existing donations.
+Use Node.js 22.12+ or 24 LTS, npm and a running MongoDB instance. The default connection uses a local database named `food_rescue`.
 
-### Community Food Board
-
-- Discover available food donations.
-- Browse donation details.
-- Reserve food for collection.
-- Coordinate food pickup.
-
-### User Management
-
-- User registration and login.
-- User profile management.
-- Donor and volunteer workflows.
-- Donation and pickup history.
-
-### Impact Tracking
-
-- Track completed food pickups.
-- Monitor donation activity.
-- Encourage community participation and food waste reduction.
-
-### AI Integration
-
-- Google Gemini API integration.
-- AI-assisted functionality within the application.
-
-### Notifications
-
-- Direct signup with email and password. Optional Brevo pickup notifications only for previously verified addresses.
-- Communication related to donation and pickup activities.
-
-## 🛠️ Technology Stack
-
-| Category | Technology |
-|----------|------------|
-| Frontend | React.js |
-| Build Tool | Vite |
-| Backend | Node.js |
-| API Framework | Express.js |
-| Database | MongoDB Atlas |
-| AI Integration | Google Gemini API |
-| Email Service | Brevo API |
-| Frontend Hosting | Vercel |
-| Server Hosting | Render |
-| Version Control | Git and GitHub |
-| Development Environment | Visual Studio Code |
-
-## 🏗️ Application Architecture
-
-The application follows a client-server architecture with separate frontend, backend, and database layers.
-
-```mermaid
-flowchart TD
-    A[User] --> B[React Frontend]
-    B -->|HTTP Requests| C[Express REST API]
-    C --> D[Node.js Backend]
-    D --> E[(MongoDB Atlas)]
-    D --> F[Google Gemini API]
-    D --> G[Brevo Email API]
-    E --> D
-    D --> C
-    C -->|JSON Response| B
+```sh
+git clone https://github.com/PrabhjotKaur023/FoodRescue.git
+cd FoodRescue
+npm ci
 ```
 
-### Architecture Responsibilities
+Copy [.env.example](.env.example) to `.env` in the project root. In PowerShell, run `Copy-Item .env.example .env`. On macOS or Linux, run `cp .env.example .env`. Skip this step if you already have a configured file.
 
-- **Presentation Layer:** React components handle user interactions and application interfaces.
-- **Application Layer:** Node.js and Express handle business logic, API requests, and responses.
-- **Data Layer:** MongoDB Atlas provides cloud-based persistent data storage.
-- **Integration Layer:** Gemini and Brevo provide external AI and email capabilities.
-
-## 📂 Project Structure
-
-```text
-FoodRescue/
-│
-├── public/              # Public assets
-├── src/                 # React frontend source code
-├── server/              # Backend application
-│   └── start.js         # Server entry point
-├── .env.example         # Environment variable template
-├── .gitignore           # Git exclusion rules
-├── board.png            # Application screenshot
-├── index.html           # HTML entry point
-├── package.json         # Dependencies and scripts
-├── package-lock.json    # Dependency lock file
-└── README.md            # Project documentation
+```sh
+npm run build
+npm start
 ```
 
-## 🔄 Application Workflow
+Open [localhost:3000](http://localhost:3000). Express serves the built React app and the API together. Rebuild after frontend edits and restart the server after backend or environment changes.
+
+<details>
+<summary><strong>Environment variables</strong></summary>
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | Defaults to `mongodb://127.0.0.1:27017/food_rescue`. Replace it with an Atlas URI for a hosted database. |
+| `PORT` | Local HTTP port, default `3000`. |
+| `GEMINI_API_KEY` | Optional. Enables drafting and sends submitted notes to Google. Keep personal information out of notes. |
+| `GEMINI_MODEL` | Optional. Defaults to `gemini-flash-lite-latest`. |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | Optional pickup notifications for previously verified addresses. Signup works without Brevo. |
+
+Keep secrets on the server. Never commit your `.env` file.
+
+</details>
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    A[User Registration] --> B[Login]
-    B --> C[Create Food Donation]
-    C --> D[Community Board]
-    D --> E[Reserve Food]
-    E --> F[Coordinate Pickup]
-    F --> G[Complete Collection]
-    G --> H[Track Impact]
+    UI["React + Vite · Vercel"] -->|/api| API["Express + Node.js · Render"]
+    API -->|Mongoose| DB[("MongoDB Atlas")]
+    API -->|Listing notes| AI["Gemini"]
+    API -->|Optional notifications| Mail["Brevo"]
+    style UI fill:#e5f3da,stroke:#146046,color:#103e32
+    style API fill:#103e32,stroke:#103e32,color:#ffffff
+    style DB fill:#fff4d7,stroke:#b98128,color:#533510
 ```
 
-## ⚙️ Installation and Setup
+| Component | Implementation |
+| --- | --- |
+| [React dashboard](src/main.jsx) | Role-specific forms, search, filters and board refresh every 15 seconds. |
+| [Accounts](server/auth.js) | Role checks, salted scrypt password hashes and expiring sessions. Changing the password rotates the session token. |
+| [Donation API](server/app.js) | Validates listings, processes photos with Sharp and checks ownership on edits. A conditional MongoDB update prevents two volunteers from reserving the same listing. |
+| [Gemini adapter](server/gemini.js) | Limits generated output to editable listing fields. Pickup location and deadline stay under donor control. |
 
-### Prerequisites
+### Deployment
 
-Make sure the following tools are installed:
+The [Vercel rewrite](vercel.json) forwards `/api/*` to the Render service. On Render, use `npm ci && npm run build` as the build command and `npm start` as the start command. Configure database and provider credentials there. For a fork, update the rewrite destination to your backend URL.
 
-- Node.js
-- npm
-- Git
-- Visual Studio Code
-- MongoDB Atlas account
+## Tests
 
-### 1. Clone the Repository
+With MongoDB running locally, run the [Node.js test suite](server/test.js).
 
-```bash
-git clone https://github.com/PrabhjotKaur023/FoodRescue.git
-cd FoodRescue
+```sh
+npm test
 ```
 
-### 2. Install Dependencies
+The suite creates a temporary database and drops it after the run. To use another MongoDB instance, set `TEST_URI` in the shell to a dedicated test connection. Gemini responses are mocked.
 
-```bash
-npm install
-```
+| Area | Checks |
+| --- | --- |
+| Accounts | Direct signup, duplicate email, wrong role, password change and old-session rejection |
+| Listings | Invalid photos, gallery edits, owner permissions and authenticated photo access |
+| Pickup | Reservation conflicts, release, pickup code validation and collection history |
+| Drafting | Invalid responses, unexpected fields and out-of-range portions |
 
-### 3. Configure Environment Variables
+## Limitations
 
-Create a `.env` file in the root directory using `.env.example` as a reference.
-
-```env
-MONGODB_URI=your_mongodb_connection_string
-GEMINI_API_KEY=your_gemini_api_key
-BREVO_API_KEY=your_brevo_api_key
-```
-
-Configure any additional variables required by `.env.example`.
-
-Never commit actual API keys, database passwords, or other credentials to GitHub.
-
-### 4. Build the Application
-
-```bash
-npm run build
-```
-
-### 5. Start the Application
-
-```bash
-npm run start
-```
-
-Open the local URL displayed in the terminal.
-
-## 🗄️ Database Integration
-
-MongoDB Atlas is used as the cloud database for the application.
-
-The database supports persistent storage of application information, including user records, food donations, reservations, and related activity.
-
-The backend connects to MongoDB using the connection string stored in the `MONGODB_URI` environment variable.
-
-## 🔐 Security and Development Practices
-
-- Environment variables for sensitive credentials.
-- `.gitignore` configuration to exclude secret files.
-- Separation of frontend and backend responsibilities.
-- Structured API request and response handling.
-- Input validation and error handling.
-- Git-based version control.
-- Restricted MongoDB network access.
-- Cloud-based deployment configuration.
-
-## 🧪 Testing and Debugging
-
-Testing focuses on validating major application workflows, API behavior, and database operations.
-
-| Test Scenario | Expected Outcome |
-|---------------|------------------|
-| User registration | User account is created successfully |
-| User login | Valid credentials allow access |
-| Invalid login | Appropriate error is displayed |
-| Food donation | Donation is stored in the database |
-| Food reservation | Available food can be reserved |
-| Pickup completion | Donation status is updated |
-| Invalid input | Invalid data is handled appropriately |
-| Database connection | Backend connects to MongoDB Atlas |
-| AI integration | Gemini requests return appropriate responses |
-| Email integration | Unverified addresses receive no notifications |
-
-The table describes expected behavior. Final execution results should be recorded after testing.
-
-### Deployment Debugging
-
-During cloud deployment, the application encountered a MongoDB connection failure.
-
-The frontend build completed successfully, but the backend could not establish a database connection.
-
-The issue was addressed by:
-
-1. Configuring the MongoDB Atlas connection string.
-2. Adding environment variables to Render.
-3. Identifying the MongoDB network access restriction.
-4. Allowlisting Render outbound IP ranges.
-5. Redeploying the application.
-
-**Outcome:** The Render deployment completed successfully, and the Node.js server started listening on port 10000.
+- New accounts use email and password without email verification. NGO affiliations are self-declared.
+- The board refreshes periodically. A listing can be reserved by someone else between refreshes.
+- The free backend may take time to wake up after inactivity. If Gemini is unavailable, donors can still publish manually.
+- Food condition and allergen details are donor-reported. The app cannot independently verify them.
 
 ## 🤖 AI-Assisted Development — Code0
 
@@ -270,90 +139,12 @@ The following activities are planned for Code0-assisted development and verifica
 
 AI-generated suggestions are not accepted blindly. Development decisions should be supported by source code review, manual testing, debugging, and an understanding of the underlying implementation.
 
-## 📸 Application Screenshot
-
-### Community Food Board
-
-![FoodRescue Community Board](./board.png)
-
-For an interactive demonstration, visit the live application:
-
-https://food-rescue-vert.vercel.app/
-
-## 🚀 Cloud Deployment
-
-### Deployment Platforms
-
-- **Vercel:** Frontend deployment.
-- **Render:** Node.js web service.
-- **MongoDB Atlas:** Cloud database.
-
-### Render Configuration
-
-| Configuration | Value |
-|--------------|-------|
-| Runtime | Node.js |
-| Branch | main |
-| Build Command | npm install && npm run build |
-| Start Command | npm run start |
-| Instance Type | Free |
-
-Sensitive environment variables are configured through the hosting platform rather than committed to the repository.
-
-## ⚠️ Known Limitations
-
-- Render free instances may experience cold-start delays.
-- AI functionality depends on Gemini API availability and usage limits.
-- New accounts do not verify email ownership and receive no emails. Pickup codes remain required.
-- Internet connectivity is required for cloud-based functionality.
-- Food quality and safety require verification by donors and recipients.
-
-## 🔮 Future Enhancements
-
-- Real-time donation and pickup tracking.
-- Location-based food discovery.
-- Map-based donor and volunteer coordination.
-- Food expiry reminders.
-- Advanced impact analytics dashboard.
-- NGO and community organization integration.
-- Enhanced accessibility and mobile experience.
-- Expanded automated testing and CI/CD workflows.
-
-## 🌱 Social Impact
-
-FoodRescue contributes towards the United Nations Sustainable Development Goals:
-
-- **SDG 2:** Zero Hunger.
-- **SDG 12:** Responsible Consumption and Production.
-- **SDG 13:** Climate Action.
-
-The project demonstrates how software engineering can address practical social and environmental challenges.
-
-## 👩‍💻 Developer
-
-**Prabhjot Kaur**
-
-Master of Computer Applications (MCA)
-
-- GitHub: https://github.com/PrabhjotKaur023
-- LinkedIn: https://www.linkedin.com/in/prabhjotkaur32/
-
-## 🙏 Acknowledgements
-
-- Frigga Cloud Labs — Software Developer Intern Technical Assessment
-- MongoDB Atlas
-- Google Gemini
-- Brevo
-- Vercel
-- Render
-- React and Node.js communities
-
 ---
 
-<p align="center">
-  <b>Rescue Food. Reduce Waste. Create Impact.</b>
-</p>
+<div align="center">
 
-<p align="center">
-  Developed by Prabhjot Kaur
-</p>
+**Prabhjot Kaur** · Master of Computer Applications (MCA)
+
+[GitHub](https://github.com/PrabhjotKaur023) · [LinkedIn](https://www.linkedin.com/in/prabhjotkaur32/) · [Open Food Rescue](https://food-rescue-vert.vercel.app/)
+
+</div>
