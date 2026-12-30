@@ -629,3 +629,6 @@ b {
 .password-settings { margin-top: 18px; }
 .password-settings details { margin: 0; }
 .password-settings summary { cursor: pointer; font-weight: 700; }
+
+.photoGrid { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:12px; }
+.photoGrid .foodPhoto { width:100%; height:clamp(100px,25vw,160px); object-fit:cover; }

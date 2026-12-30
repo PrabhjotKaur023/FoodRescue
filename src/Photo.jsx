@@ -21,66 +21,66 @@ async function prepare(file) {
   return canvas.toDataURL("image/jpeg", 0.78);
 }
 
-export function PhotoPicker({ photo, setPhoto, run }) {
+export function PhotoPicker({ photos, setPhotos, run, item }) {
   const input = useRef(null);
   return (
     <div className="photoBox">
-      <input
-        ref={input}
-        type="file"
-        hidden
-        style={{ display: "none" }}
+      <input ref={input} type="file" multiple hidden style={{display:"none"}}
         accept="image/jpeg,image/png,image/webp"
-        onChange={(e) => {
-          const file = e.target.files[0];
+        onChange={e => {
+          const files = Array.from(e.target.files);
           e.target.value = "";
-          if (file) run(async () => setPhoto(await prepare(file)));
-        }}
-      />
-      {photo && (
-        <img
-          className="foodPhoto"
-          src={photo}
-          alt="Selected donation preview"
-        />
-      )}
-      <button
-        className="light"
-        type="button"
-        onClick={() => input.current.click()}
-      >
-        <svg
-          width="22"
-          height="22"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path d="M3 6h4l2-3h6l2 3h4v14H3Z" />
-          <circle cx="12" cy="13" r="4" />
-        </svg>
-        {photo ? "Replace photo" : "Add food photo (optional)"}
-      </button>
-      {photo ? (
-        <button type="button" className="light" onClick={() => setPhoto("")}>
-          Remove
-        </button>
-      ) : (
-        <p>JPG, PNG or WebP · Up to 5 MB</p>
-      )}
+          run(async () => {
+            if (photos.length + files.length > 4) throw Error("Choose up to four photos in total.");
+            const next = [...photos];
+            for (const file of files) next.push(await prepare(file));
+            setPhotos(next);
+          });
+        }} />
+      <div className="photoGrid">
+        {photos.map((photo, i) => (
+          <div key={i}>
+            {typeof photo === "number"
+              ? <ImageAt item={item} index={photo} />
+              : <img className="foodPhoto" src={photo} alt={"Food preview " + (i+1)} />}
+            <button type="button" className="light" aria-label={"Remove photo " + (i+1)}
+              onClick={() => setPhotos(photos.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        ))}
+      </div>
+      {photos.length < 4 && <button type="button" className="light"
+        onClick={() => input.current.click()}>+ Add photos ({photos.length}/4)</button>}
+      <p>Up to 4 photos · JPG, PNG or WebP · 5 MB each</p>
     </div>
   );
 }
 
 export function FoodPhoto({ item }) {
+  const [position, select] = useState(0);
+  if (!item.hasPhoto) return null;
+  const count = item.photoCount || 1;
+  const index = position % count;
+  return (
+    <div>
+      <ImageAt key={index} item={item} index={index} />
+      {count > 1 && <div className="row">
+        <button type="button" className="light" aria-label="Previous photo"
+          onClick={() => select((index + count - 1) % count)}>←</button>
+        <span aria-live="polite">{index + 1} / {count}</span>
+        <button type="button" className="light" aria-label="Next photo"
+          onClick={() => select((index + 1) % count)}>→</button>
+      </div>}
+    </div>
+  );
+}
+
+function ImageAt({ item, index }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     if (!item.hasPhoto) return;
     const controller = new AbortController();
     let src;
-    fetch("/api/donations/" + item._id + "/photo", {
+    fetch("/api/donations/" + item._id + "/photo?index=" + index, {
       signal: controller.signal,
       headers: { "X-Session": sessionStorage.session || "" },
     })
@@ -95,7 +95,7 @@ export function FoodPhoto({ item }) {
       controller.abort();
       if (src) URL.revokeObjectURL(src);
     };
-  }, [item._id, item.hasPhoto]);
+  }, [item._id, item.hasPhoto, item.photoVersion, index]);
   const photo = window.rescueDemo ? item.photo : url;
   return photo ? (
     <img className="foodPhoto" alt={item.title} src={photo} />

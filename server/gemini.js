@@ -1,15 +1,17 @@
 export async function draft(notes, request = fetch) {
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const configured = process.env.GEMINI_MODEL?.trim();
+  const model = !configured || configured === "gemini-3.8-flash"
+    ? "gemini-flash-lite-latest" : configured;
   const url =
     "https://generativelanguage.googleapis.com/v1beta/models/" +
     encodeURIComponent(model) +
     ":generateContent";
   const response = await request(url, {
     method: "POST",
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(20000),
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": process.env.GEMINI_API_KEY,
+      "x-goog-api-key": process.env.GEMINI_API_KEY?.trim(),
     },
     body: JSON.stringify({
       systemInstruction: {
@@ -26,7 +28,7 @@ export async function draft(notes, request = fetch) {
       },
     }),
   });
-  if (!response.ok) throw Error("Provider unavailable");
+  if (!response.ok) throw Object.assign(Error("Provider unavailable"), { status: response.status });
   const result = JSON.parse(
     (await response.json()).candidates[0].content.parts[0].text,
   );

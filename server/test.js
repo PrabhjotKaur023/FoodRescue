@@ -121,6 +121,14 @@ test("MongoDB pickup lifecycle", async (t) => {
   assert.equal((await post(path + "delete", {}, stranger)).status, 409);
   assert.equal((await post(path + "edit", data, stranger)).status, 409);
   assert.equal((await post(path + "edit", data, volunteer)).status, 403);
+  assert.equal((await post("", { ...data, photos: Array(5).fill(0) })).status, 400);
+  const multi = await (await post(path + "edit", { ...data, photos: [0, photo] })).json();
+  assert.equal(multi.photoCount, 2);
+  assert.equal(multi.photos, undefined);
+  const second = await fetch(url + path + "photo?index=1", {headers: {"X-Session": volunteer}});
+  assert.equal(second.status, 200);
+  const single = await (await post(path + "edit", { ...data, photos: [1] })).json();
+  assert.equal(single.photoCount, 1);
   const updated = await (
     await post(path + "edit", { ...data, diet: "Veg", portions: 7 })
   ).json();

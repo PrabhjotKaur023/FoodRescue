@@ -41,8 +41,10 @@ async function api(path, body) {
 }
 
 function Form({ close, refresh, ai, listing }) {
-  const [removePhoto, remove] = useState(false);
-  const [photo, setPhoto] = useState("");
+  const [photos, setPhotos] = useState(() =>
+    Array.from({ length: listing?.photoCount ?? (listing?.hasPhoto ? 1 : 0) }, (_, i) => i)
+  );
+  const [draftStatus, setDraftStatus] = useState("");
   const [fields, set] = useState({
     title: listing?.title || "",
     description: listing?.description || "",
@@ -71,9 +73,8 @@ function Form({ close, refresh, ai, listing }) {
     run(async () => {
       await api(listing ? "donations/" + listing._id + "/edit" : "donations", {
         diet: data.diet,
-        removePhoto,
+        photos,
         ...fields,
-        ...(photo ? { photo } : {}),
         portions: Number(fields.portions),
         location: data.location,
         deadline: new Date(data.deadline).toISOString(),
@@ -91,19 +92,7 @@ function Form({ close, refresh, ai, listing }) {
         </button>
       </div>
       <fieldset disabled={busy}>
-        {listing?.hasPhoto && !photo && (
-          <>
-            {!removePhoto && <FoodPhoto item={listing} />}
-            <button
-              type="button"
-              className="light"
-              onClick={() => remove(!removePhoto)}
-            >
-              {removePhoto ? "Keep current photo" : "Remove current photo"}
-            </button>
-          </>
-        )}
-        <PhotoPicker photo={photo} setPhoto={setPhoto} run={run} />
+        <PhotoPicker photos={photos} setPhotos={setPhotos} item={listing} run={run} />
         {!ai && <p>✦ Gemini drafting is offline. Enter details below.</p>}
         {ai && (
           <details>
@@ -122,17 +111,20 @@ function Form({ close, refresh, ai, listing }) {
               type="button"
               onClick={() =>
                 run(async () => {
-                  set(
-                    await api("draft", {
-                      notes: document.getElementById("notes").value,
-                    }),
-                  );
-                  say("Review the suggested details before publishing.");
+                  setDraftStatus("Generating draft…");
+                  try {
+                    const result = await api("draft", { notes: document.getElementById("notes").value });
+                    set(old => ({ ...result, portions: result.portions || old.portions }));
+                    setDraftStatus("Draft ready. Review the fields below before publishing.");
+                  } catch (error) {
+                    setDraftStatus(error.message);
+                  }
                 })
               }
             >
               Generate draft
             </button>
+            <p role="status">{draftStatus}</p>
           </details>
         )}
         <label>

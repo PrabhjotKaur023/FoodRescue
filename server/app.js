@@ -21,6 +21,9 @@ const Donation = mongoose.model(
       },
       photo: { type: Buffer, select: false },
       hasPhoto: Boolean,
+      photos: { type: [Buffer], select: false, default: undefined },
+      photoCount: Number,
+      photoVersion: Number,
       owner: String,
       diet: { type: String, enum: ["Veg", "Non-Veg", "Unspecified"] },
       collectedAt: Date,
@@ -46,7 +49,7 @@ export function createApp(notify = sendUpdate) {
   const app = express();
   app.post(
     ["/api/donations", "/api/donations/:id/edit"],
-    express.json({ limit: "1mb" }),
+    express.json({ limit: "4mb" }),
   );
   app.use(express.json({ limit: "8kb" }));
   app.use(express.static("dist"));
@@ -108,12 +111,16 @@ export function createApp(notify = sendUpdate) {
       status: { $ne: "Collected" },
       deadline: { $gt: new Date() },
       ...(req.user.role === "Donor" ? { owner: req.user.id } : {}),
-    }).select("+photo");
-    if (!record?.photo) return fail(res, 404, "Photo unavailable.");
+    }).select("+photo +photos");
+    const index = Number(req.query.index ?? 0);
+    const image = Number.isInteger(index) && index >= 0
+      ? record?.photos?.[index] ?? (index === 0 && record?.photo)
+      : null;
+    if (!image) return fail(res, 404, "Photo unavailable.");
     res
       .set("Cache-Control", "private, no-store")
       .type("image/jpeg")
-      .send(record.photo);
+      .send(image);
   });
   function editable(req) {
     return {
@@ -153,9 +160,22 @@ export function createApp(notify = sendUpdate) {
       ) {
         return fail(res, 400, "Enter whole portions and a future pickup time.");
       }
-      let photo;
-      if (req.body.photo !== undefined) {
-        const value = req.body.photo;
+      const inputs = req.body.photos ?? (req.body.photo !== undefined
+        ? [req.body.photo] : req.body.removePhoto ? [] : undefined);
+      if (inputs !== undefined && (!Array.isArray(inputs) || inputs.length > 4))
+        return fail(res, 400, "Choose up to four photos.");
+      if (req.params.id && !mongoose.isObjectIdOrHexString(req.params.id))
+        return fail(res, 400, "Invalid ID.");
+      const photos = [];
+      let existing;
+      for (const value of inputs || []) {
+        if (Number.isInteger(value) && req.params.id) {
+          existing ??= await Donation.findOne(editable(req)).select("+photo +photos");
+          const saved = existing?.photos?.[value] ?? (value === 0 && existing?.photo);
+          if (!saved) return fail(res, 409, "Photos changed. Reopen the listing.");
+          photos.push(saved);
+          continue;
+        }
         if (
           typeof value !== "string" ||
           !value.startsWith("data:image/jpeg;base64,")
@@ -166,10 +186,11 @@ export function createApp(notify = sendUpdate) {
             limitInputPixels: 2000000,
           });
           if ((await source.metadata()).format !== "jpeg") throw Error();
-          photo = await source
+          const photo = await source
             .resize(800, 800, { fit: "inside", withoutEnlargement: true })
             .jpeg({ quality: 80 })
             .toBuffer();
+          photos.push(photo);
         } catch {
           return fail(res, 400, "Invalid photo. Choose another image.");
         }
@@ -182,18 +203,15 @@ export function createApp(notify = sendUpdate) {
         deadline,
         diet,
       };
-      if (photo) {
-        values.photo = photo;
-        values.hasPhoto = true;
+      if (inputs !== undefined) {
+        values.photos = photos;
+        values.photoCount = photos.length;
+        values.hasPhoto = photos.length > 0;
+        values.photoVersion = Date.now();
       }
       if (req.params.id) {
-        if (!mongoose.isObjectIdOrHexString(req.params.id))
-          return fail(res, 400, "Invalid ID.");
         const update = { $set: values };
-        if (!photo && req.body.removePhoto === true) {
-          values.hasPhoto = false;
-          update.$unset = { photo: 1 };
-        }
+        if (inputs !== undefined) update.$unset = { photo: 1 };
         const edited = await Donation.findOneAndUpdate(editable(req), update, {
           runValidators: true,
           returnDocument: "after",
@@ -204,7 +222,7 @@ export function createApp(notify = sendUpdate) {
       }
       const item = await Donation.create({ ...values, owner: req.user.id });
       const result = item.toObject();
-      delete result.photo;
+      delete result.photos;
       res.status(201).json(result);
     },
   );
@@ -307,7 +325,12 @@ export function createApp(notify = sendUpdate) {
       return fail(res, 429, "Draft limit reached. Try in a minute.");
     try {
       res.json(await draft(notes));
-    } catch {
+    } catch (error) {
+      const status = error.status;
+      if (status === 429) return fail(res, 429, "Gemini usage limit reached. Try again later.");
+      if ([400, 403, 404].includes(status))
+        return fail(res, 502, "Gemini rejected the request. Check the server key and model.");
+      if (error.name === "TimeoutError") return fail(res, 504, "Gemini timed out. Try again.");
       fail(
         res,
         502,
