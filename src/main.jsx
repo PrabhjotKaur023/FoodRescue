@@ -30,6 +30,11 @@ async function api(path, body) {
     sessionStorage.removeItem("profile");
     location.reload();
   }
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    throw Error(response.status === 404
+      ? "The API route is missing. Check the deployment settings."
+      : "The server returned an unexpected response. Please try again.");
+  }
   const result = await response.json();
   if (!response.ok) throw Error(result.error);
   return result;
