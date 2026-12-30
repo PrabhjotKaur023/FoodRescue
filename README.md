@@ -115,29 +115,21 @@ The suite creates a temporary database and drops it after the run. To use anothe
 - The free backend may take time to wake up after inactivity. If Gemini is unavailable, donors can still publish manually.
 - Food condition and allergen details are donor-reported. The app cannot independently verify them.
 
-## 🤖 AI-Assisted Development — Code0
+## 🤖 AI and engineering verification
 
-Code0 is a VS Code extension provided by Frigga Cloud for AI-assisted software development.
+Food Rescue uses Gemini at runtime to draft food listings. The five checks below can be reproduced from the source and the [automated tests](server/test.js).
 
-- Extension: https://marketplace.visualstudio.com/items?itemName=frigga.code0
+**VS Code extension** · [Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0)
 
-The intended approach is to use AI as a development assistant while independently reviewing, understanding, and validating its suggestions.
+### Engineering checks
 
-### Code0 Development Activities
-
-The following activities are planned for Code0-assisted development and verification. Actual observations and outcomes will be recorded after completion.
-
-| Activity | Intended Code0 Assistance | Independent Verification | Status |
-|----------|---------------------------|--------------------------|--------|
-| Architecture analysis | Understand application structure and data flow | Review source files and trace application workflow | Completed |
-| API review | Review backend API implementation | Validate request and response behavior | Completed |
-| Input validation | Identify missing validation and edge cases | Test valid and invalid inputs | Completed |
-| Database debugging | Review MongoDB connection configuration | Verify database connectivity and deployment logs | Completed |
-| Testing and refactoring | Identify potential bugs and improvements | Execute tests and review code changes | Completed |
-
-### Independent Engineering Responsibility
-
-AI-generated suggestions are not accepted blindly. Development decisions should be supported by source code review, manual testing, debugging, and an understanding of the underlying implementation.
+| Activity | Independent check | Observed outcome | Status |
+| --- | --- | --- | --- |
+| Architecture analysis | Trace a reservation from the [React board](src/main.jsx) through the [donation API](server/app.js). Compare responses for the donor and volunteer. | The donor receives the six-digit handover code. The volunteer’s board omits it. | Completed |
+| API review | Submit a reservation as a donor and try editing a reserved donation. | The API rejects the wrong role with HTTP 403 and the conflicting edit with HTTP 409. | Completed |
+| Input validation | Submit an invalid JPEG and a request with five photos. Then add a second valid image and retrieve it as a volunteer. | Both invalid requests return HTTP 400. The second image returns HTTP 200. | Completed |
+| Database debugging | Send two simultaneous reservation requests for the same listing in a temporary MongoDB database. | One request succeeds and the other returns HTTP 409. The conditional update prevents a double booking. | Completed |
+| Testing and refactoring | Change a password, retry the old session and sign in with both passwords. | The old session and old password fail. The new session and new password work. | Completed |
 
 ---
 
